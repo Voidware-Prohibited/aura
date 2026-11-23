@@ -1,0 +1,97 @@
+[package]
+name = "authenticated-dashboard"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Orbital auth context, route guards, and theme/density teaching host"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+orbital = { package = "orbital-ui", version = "0.1.4", default-features = false }
+orbital-theme = { version = "0.1.4", default-features = false }
+orbital-primitives = { version = "0.1.4", default-features = false }
+
+leptos = { version = "0.8", default-features = false, features = ["nightly"] }
+leptos_meta = { version = "0.8", default-features = false }
+leptos_router = { version = "0.8", default-features = false }
+leptos_axum = { version = "0.8", optional = true }
+cfg-if = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+axum = { version = "0.8", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"], optional = true }
+tower-http = { version = "0.6", features = ["fs"], optional = true }
+simple_logger = { version = "5.0", optional = true }
+log = { version = "0.4", optional = true }
+any_spawner = { version = "0.3", features = ["futures-executor"], optional = true }
+
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false, optional = true }
+hmac = { version = "0.12", optional = true }
+sha2 = { version = "0.10", optional = true }
+hex = { version = "0.4", optional = true }
+
+dotenvy = { version = "0.15", optional = true }
+console_error_panic_hook = { version = "0.1", optional = true }
+console_log = { version = "1.0", optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+web-sys = { version = "0.3", optional = true, features = ["Window", "Storage"] }
+
+[features]
+default = []
+hydrate = [
+    "leptos/hydrate",
+    "orbital/hydrate",
+    "orbital-theme/hydrate",
+    "orbital-primitives/hydrate",
+    "dep:console_error_panic_hook",
+    "dep:console_log",
+    "dep:wasm-bindgen",
+    "dep:web-sys",
+    "dep:log",
+]
+ssr = [
+    "leptos/ssr",
+    "leptos_meta/ssr",
+    "leptos_router/ssr",
+    "orbital/ssr",
+    "orbital-theme/ssr",
+    "orbital-primitives/ssr",
+    "dep:axum",
+    "dep:leptos_axum",
+    "dep:tokio",
+    "dep:tower-http",
+    "dep:simple_logger",
+    "dep:log",
+    "dep:any_spawner",
+    "dep:reqwest",
+    "dep:hmac",
+    "dep:sha2",
+    "dep:hex",
+    "dep:dotenvy",
+]
+
+[[workspace.metadata.leptos]]
+name = "authenticated-dashboard"
+bin-package = "authenticated-dashboard"
+lib-package = "authenticated-dashboard"
+output-name = "authenticated-dashboard"
+site-root = "target/site"
+site-pkg-dir = "pkg"
+style-file = "style/main.scss"
+assets-dir = "public"
+
+site-addr = "127.0.0.1:3000"
+reload-port = 3002
+bin-features = ["ssr"]
+lib-features = ["hydrate"]
+disable-erase-components = true
+
+[[bin]]
+name = "authenticated-dashboard"
+path = "src/main.rs"
+required-features = ["ssr"]
