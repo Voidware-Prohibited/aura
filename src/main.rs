@@ -1,9 +1,12 @@
 //! Boot Axum + Leptos for the authenticated-dashboard host.
 
+use migration::Migrator;
+use sea_orm_migration::MigratorTrait;
 use authenticated_dashboard::{shell, App};
 use axum::Router;
 use axum::{routing::get};
 use leptos::config::get_configuration;
+use leptos::context::provide_context;
 use leptos_axum::{generate_route_list, LeptosRoutes};
 use tower_http::services::ServeDir;
 
@@ -22,6 +25,7 @@ async fn orbital_baseline_css() -> impl axum::response::IntoResponse {
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let _ = dotenvy::dotenv();
+
     use orbital_theme::{
         default_first_paint_baseline_css, BASELINE_STYLESHEET_FILENAME, ROOT_THEME_SCOPE_ID,
     };
@@ -40,6 +44,18 @@ async fn main() {
     let addr = leptos_options.site_addr;
     let routes = generate_route_list(App);
 
+    let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+    let db = sea_orm::Database::connect(&db_url)
+        .await
+        .expect("Failed to connect to database");
+
+    Migrator::up(&db, None)
+        .await
+        .expect("Failed to run database migrations");
+
+    let db_for_routes = db.clone();
+    let db_for_server_fns = db.clone();
+
     let site_root = std::path::PathBuf::from(leptos_options.site_root.as_ref());
     let pkg_dir = site_root.join(leptos_options.site_pkg_dir.as_ref());
     let fonts_dir = site_root.join("fonts");
@@ -49,13 +65,33 @@ async fn main() {
     let main_css_path = format!("{}/pkg/authenticated-dashboard.css", leptos_options.site_root);
 
     let app = Router::new()
+        .route(
+            "/api/{*fn_name}",
+            axum::routing::post(move |req| {
+                let db = db_for_server_fns.clone();
+                leptos_axum::handle_server_fns_with_context(
+                    move || {
+                        provide_context(db.clone());
+                    },
+                    req,
+                )
+            }),
+        )
         .route_service("/main.css", ServeFile::new(main_css_path))
         .route("/orbital-theme-baseline.css", get(orbital_baseline_css))
         .nest_service("/pkg", ServeDir::new(pkg_dir))
         .nest_service("/fonts", ServeDir::new(fonts_dir))
-        .leptos_routes(&leptos_options, routes, move || {
-            shell(leptos_options_for_routes.clone())
-        })
+        .leptos_routes_with_context(
+            &leptos_options,
+            routes,
+            move || {
+                provide_context(db_for_routes.clone());
+            },
+            {
+                let leptos_options = leptos_options.clone();
+                move || shell(leptos_options.clone())
+            },
+        )
         .fallback(leptos_axum::file_and_error_handler(shell))
         .with_state(leptos_options_state);
 

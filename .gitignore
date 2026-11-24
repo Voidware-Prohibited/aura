@@ -20,3 +20,14 @@ __dev_scripts/
 *.pem
 leptos.log
 Cargo.toml.tmp
+
+# Local SQLite databases and WAL/SHM journal files
+dev_store.db
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Rust compiler internal error (ICE) crash dumps
+rustc-ice-*.txt

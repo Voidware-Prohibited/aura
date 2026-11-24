@@ -3,9 +3,12 @@
 pub mod app;
 
 pub mod api;
+pub mod server;
+pub mod entities;
 mod theme_prefs;
 
 pub mod components;
+pub mod pages;
 
 pub use app::{shell, App};
 

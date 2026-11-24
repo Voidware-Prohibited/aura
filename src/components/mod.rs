@@ -1,5 +1,9 @@
 ﻿pub mod status_backend;
-
+pub mod nav_state;
+pub mod user_menu;
+pub mod nav_components;
+pub mod nav_items;
 pub mod language_switcher;
-
-pub use language_switcher::LanguageSwitcher;
+pub mod theme_switcher;
+pub mod density_switcher;
+pub mod footer;

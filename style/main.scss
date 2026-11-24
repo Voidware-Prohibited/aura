@@ -1,10 +1,182 @@
 html,
 body {
 	height: 100%;
-	overflow: hidden;
+	min-height: 100vh;
+	margin: 0;
 }
 
 body {
-	font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+	// font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+	font-family: Helvetica, Arial, Oswald, sans-serif!important;
 	margin: 0;
 }
+
+[data-testid="theme-dark-toggle"] orbital-button,
+[data-testid="theme-dark-toggle"] button {
+	min-width: unset;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* Ensure OrbitalThemeProvider's wrapper div stretches full viewport height */
+body > div,
+[data-orbital-theme] {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Full-viewport flex shell */
+.orb-page-shell {
+	flex: 1 0 auto;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Grows to push the footer down on short pages */
+.orb-page-main {
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Sticks to the bottom of the viewport on short pages, pushes down on tall pages */
+.orb-app-footer {
+	flex-shrink: 0;
+	margin-top: auto;
+	width: 100%;
+	background: var(--orb-color-bg-surface);
+	color: var(--orb-color-text-secondary);
+}
+
+.orb-app-footer-inner {
+	padding: var(--orb-space-m, 12px) var(--orb-space-l, 24px);
+}
+
+.orb-app-footer-links {
+	display: flex;
+	align-items: center;
+	gap: var(--orb-space-m, 16px);
+}
+
+.orb-app-footer-links a {
+	color: var(--orb-color-text-secondary);
+	text-decoration: none;
+	font-size: var(--orb-font-size-caption, 0.75rem);
+}
+
+.orb-app-footer-links a:hover {
+	color: var(--orb-color-text-primary);
+	text-decoration: underline;
+}
+
+/* 1. Prevent Orbital AppBar / header from clipping the hamburger dropdown */
+header,
+.orb-app-bar,
+[class*="app-bar"],
+[class*="AppBar"] {
+	overflow: visible !important;
+	z-index: 1100;
+}
+
+.orb-nav-mobile-only {
+	display: none;
+}
+
+.orb-horizontal-nav {
+	display: flex;
+	align-items: center;
+	margin-left: var(--orb-space-m, 16px);
+}
+
+.orb-nav-top-link {
+	padding: 6px 12px;
+	border-radius: var(--orb-radius-m, 6px);
+	color: var(--orb-color-text-primary);
+	text-decoration: none;
+	font-weight: 500;
+}
+
+.orb-nav-top-link:hover {
+	background: var(--orb-color-bg-subtle-hover);
+}
+
+@media (max-width: 768px) {
+	.orb-nav-desktop-only {
+		display: none !important;
+	}
+
+	.orb-nav-mobile-only {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.orb-hamburger-wrapper {
+		position: relative;
+		z-index: 1200;
+	}
+
+	/* Vertical dropdown directly below the hamburger button */
+	.orb-hamburger-dropdown {
+		position: absolute;
+		top: calc(100% + 8px);
+		left: 0;
+		min-width: 220px;
+		z-index: 1000;
+		padding: 6px;
+		border-radius: var(--orb-radius-l, 8px);
+		background-color: var(--orb-color-bg-canvas, #ffffff) !important;
+		opacity: 1 !important;
+		backdrop-filter: none !important;
+		border: 1px solid var(--orb-color-border-subtle);
+		box-shadow: var(--orb-shadow-overlay, 0 8px 24px rgba(0, 0, 0, 0.16));
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	/* Dark mode opaque fallback if --orb-color-bg-canvas is translucent */
+	[data-theme="dark"] .orb-hamburger-dropdown,
+	.dark .orb-hamburger-dropdown {
+		background-color: var(--orb-color-bg-canvas, #18181b) !important;
+	}
+
+	.orb-hamburger-list {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.orb-hamburger-link {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+		padding: 8px 12px;
+		border: none;
+		border-radius: var(--orb-radius-m, 6px);
+		background: transparent;
+		color: var(--orb-color-text-primary);
+		font: inherit;
+		text-align: left;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.orb-hamburger-link:hover {
+		background: var(--orb-color-bg-subtle-hover, rgba(128, 128, 128, 0.12));
+	}
+
+	.orb-hamburger-collapsed-actions {
+		padding: 6px 8px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+}
+

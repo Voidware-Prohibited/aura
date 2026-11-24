@@ -6,8 +6,9 @@ use leptos_meta::*;
 use leptos_router::components::{Route, Router, Routes};
 use leptos_router::StaticSegment;
 use orbital::components::{
-    AppBar, AppBarLeading, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader,
-    CardHeaderDescription, Subtitle1, Title3,
+    AppBar, AppBarLeading, AppBarMaterial, AppBarPosition, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader,
+    CardHeaderDescription, Flex, FlexAlign, FlexGap, MaterialCorners, MaterialElevation,
+    MaterialVariant, Subtitle1, Title3,
 };
 use orbital::routes::RequireAuthenticated;
 use orbital::{
@@ -21,6 +22,7 @@ use orbital_primitives::Switch;
 use orbital_theme::{set_density, set_theme_mode};
 use orbital_theme::{Density, OrbitalThemeProvider, Theme, ThemeMode};
 use crate::components;
+use crate::components::nav_state::MenuNode;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
@@ -44,7 +46,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
     orbital_shell_with_meta(
         options,
         OrbitalDocumentMeta {
-            title: "authenticated-dashboard",
+            title: "AURA",
             favicon_href: "/favicon.ico",
             apple_touch_icon_href: None,
         },
@@ -56,6 +58,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
+    use crate::components::footer::AppFooter;
 
     let auth = provide_auth_context(AuthSession::default());
     let _auth_resource = init_auth_resource(auth.clone());
@@ -76,6 +79,7 @@ pub fn App() -> impl IntoView {
 
     let prefs = load_prefs();
     let theme = RwSignal::new(prefs.to_theme());
+
     persist_theme_effect(theme);
 
     view! {
@@ -87,8 +91,14 @@ pub fn App() -> impl IntoView {
                         <Routes fallback=|| view! { <p>"Not found"</p> }>
                             <Route path=StaticSegment("") view=HomePage/>
                             <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
+                            <Route path=StaticSegment("config") view=crate::pages::site_config::SiteConfigPage/>
                         </Routes>
                     </main>
+                    <AppFooter>
+                        <a href="/privacy">"Privacy"</a>
+                        <a href="/terms">"Terms"</a>
+                        <a href="/status">"System Status"</a>
+                    </AppFooter>
                 </Router>
             </OrbitalThemeProvider>
         </I18nProvider>
@@ -98,67 +108,59 @@ pub fn App() -> impl IntoView {
 #[component]
 fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl IntoView {
     let session = auth.session();
-
-    view! {
-        <AppBar>
-            <AppBarLeading slot>
-                <Title3>{move_tr!("dashboard-title")}</Title3>
-            </AppBarLeading>
-            <AppBarTrailing slot>
-                <ThemeDensityControls theme=theme />
-                <AuthControls auth=auth session=session />
-            </AppBarTrailing>
-        </AppBar>
-    }
-}
-
-#[component]
-fn ThemeDensityControls(theme: RwSignal<Theme>) -> impl IntoView {
-    let dark = RwSignal::new(theme.get_untracked().mode == ThemeMode::Dark);
-    let compact = RwSignal::new(theme.get_untracked().options.density == Density::Compact);
+    use crate::components::nav_components::{CollapsibleSlot, HamburgerButton, NavMenu};
+    use crate::components::nav_state::AppNavProvider;
+    use components::density_switcher::DensitySwitcher;
     use components::language_switcher::LanguageSwitcher;
-
-    #[cfg(feature = "hydrate")]
-    Effect::new(move |_| {
-        dark.set(theme.with(|t| t.mode == ThemeMode::Dark));
-        compact.set(theme.with(|t| t.options.density == Density::Compact));
-    });
-
-    #[cfg(feature = "hydrate")]
-    Effect::new(move |prev: Option<(bool, bool)>| {
-        let is_dark = dark.get();
-        let is_compact = compact.get();
-        if prev.is_some() && prev != Some((is_dark, is_compact)) {
-            set_theme_mode(
-                theme,
-                if is_dark {
-                    ThemeMode::Dark
-                } else {
-                    ThemeMode::Light
-                },
-            );
-            set_density(
-                theme,
-                if is_compact {
-                    Density::Compact
-                } else {
-                    Density::Default
-                },
-            );
-        }
-        (is_dark, is_compact)
-    });
+    use components::theme_switcher::ThemeSwitcher;
+    use components::user_menu::UserMenu;
+    use components::nav_items::build_nav_items;
+    use std::option::Option::{None, Some};
 
     view! {
-        <div style="display: flex; gap: 12px; align-items: center;">
-            <div data-testid="theme-dark-toggle">
-                <Switch bind=dark label="Dark" />
-            </div>
-            <div data-testid="theme-compact-toggle">
-                <Switch bind=compact label="Compact" />
-            </div>
-        </div>
-        <LanguageSwitcher />
+        <AppNavProvider items=build_nav_items()>
+            <AppBar position=AppBarPosition::Sticky>
+                <AppBarMaterial
+                    variant=MaterialVariant::Frost
+                    elevation=MaterialElevation::Flat
+                    corners=MaterialCorners::Square
+                    slot
+                />
+                <AppBarLeading slot>
+                    <Flex align=FlexAlign::Center gap=FlexGap::Small>
+                        <HamburgerButton
+                            collapsed_actions=std::sync::Arc::new(move || {
+                                view! {
+                                    <ThemeSwitcher theme=theme />
+                                    <DensitySwitcher density=theme />
+                                    <LanguageSwitcher />
+                                }
+                                .into_any()
+                            })
+                        />
+                        <a href="/" style="height: 35px; width: 35px;">
+                            <img src="/images/glyph.png" alt="glyph.png" style="height: 35px; width: 35px;" height="35px" width="35px"/>
+                        </a>
+                        <a href="/">
+                            <Title3>{move_tr!("dashboard-title")}</Title3>
+                        </a>
+                        <NavMenu />
+                    </Flex>
+                </AppBarLeading>
+                <AppBarTrailing slot>
+                    <Flex align=FlexAlign::Center gap=FlexGap::Small>
+                        <CollapsibleSlot>
+                            <div style="display: flex; gap: 12px; align-items: center;">
+                                <ThemeSwitcher theme=theme />
+                                <DensitySwitcher density=theme />
+                                <LanguageSwitcher />
+                            </div>
+                        </CollapsibleSlot>
+                        <UserMenu />
+                    </Flex>
+                </AppBarTrailing>
+            </AppBar>
+        </AppNavProvider>
     }
 }
 
