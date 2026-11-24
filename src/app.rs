@@ -1,6 +1,7 @@
 //! Dashboard shell with auth gates and theme/density controls.
 
 use leptos::prelude::*;
+use leptos_fluent::{leptos_fluent, move_tr, tr, I18n};
 use leptos_meta::*;
 use leptos_router::components::{Route, Router, Routes};
 use leptos_router::StaticSegment;
@@ -23,6 +24,20 @@ use crate::components;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
+
+#[component]
+pub fn I18nProvider(children: Children) -> impl IntoView {
+    leptos_fluent! {
+        children: children(),
+        locales: "./locales",
+        languages: "./locales/languages.json5",
+        default_language: "en-US",
+        // check_translations: "./src/**/*.rs",
+        sync_html_tag_lang: true,
+        initial_language_from_url_param: true,
+        set_language_to_url_param: true,
+    }
+}
 
 /// SSR document shell.
 pub fn shell(options: LeptosOptions) -> impl IntoView {
@@ -64,17 +79,19 @@ pub fn App() -> impl IntoView {
     persist_theme_effect(theme);
 
     view! {
-        <OrbitalThemeProvider theme=theme>
-            <Router>
-                <DashboardChrome auth=auth theme=theme />
-                <main style="padding: 24px; max-width: 720px; margin: 0 auto;">
-                    <Routes fallback=|| view! { <p>"Not found"</p> }>
-                        <Route path=StaticSegment("") view=HomePage/>
-                        <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
-                    </Routes>
-                </main>
-            </Router>
-        </OrbitalThemeProvider>
+        <I18nProvider>
+            <OrbitalThemeProvider theme=theme>
+                <Router>
+                    <DashboardChrome auth=auth theme=theme />
+                    <main style="padding: 24px; max-width: 720px; margin: 0 auto;">
+                        <Routes fallback=|| view! { <p>"Not found"</p> }>
+                            <Route path=StaticSegment("") view=HomePage/>
+                            <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
+                        </Routes>
+                    </main>
+                </Router>
+            </OrbitalThemeProvider>
+        </I18nProvider>
     }
 }
 
@@ -85,7 +102,7 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
     view! {
         <AppBar>
             <AppBarLeading slot>
-                <Title3>"authenticated-dashboard"</Title3>
+                <Title3>{move_tr!("dashboard-title")}</Title3>
             </AppBarLeading>
             <AppBarTrailing slot>
                 <ThemeDensityControls theme=theme />
@@ -99,6 +116,7 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
 fn ThemeDensityControls(theme: RwSignal<Theme>) -> impl IntoView {
     let dark = RwSignal::new(theme.get_untracked().mode == ThemeMode::Dark);
     let compact = RwSignal::new(theme.get_untracked().options.density == Density::Compact);
+    use components::language_switcher::LanguageSwitcher;
 
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
@@ -140,6 +158,7 @@ fn ThemeDensityControls(theme: RwSignal<Theme>) -> impl IntoView {
                 <Switch bind=compact label="Compact" />
             </div>
         </div>
+        <LanguageSwitcher />
     }
 }
 

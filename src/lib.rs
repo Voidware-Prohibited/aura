@@ -1,11 +1,11 @@
 //! Auth context + route guards + theme/density persistence host.
 
-mod app;
+pub mod app;
 
-mod api;
+pub mod api;
 mod theme_prefs;
 
-mod components;
+pub mod components;
 
 pub use app::{shell, App};
 
