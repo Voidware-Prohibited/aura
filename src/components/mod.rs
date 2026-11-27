@@ -1,4 +1,5 @@
 ﻿pub mod status_backend;
+pub mod auth_guard;
 pub mod nav_state;
 pub mod user_menu;
 pub mod nav_components;
@@ -7,3 +8,8 @@ pub mod language_switcher;
 pub mod theme_switcher;
 pub mod density_switcher;
 pub mod footer;
+pub mod notification_menu;
+pub mod message_menu;
+pub mod section_shell;
+pub mod section_navs;
+pub mod gameserver_shell;

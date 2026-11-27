@@ -1,7 +1,5 @@
 ﻿use leptos::prelude::*;
-use orbital::components::{
-    Button, ButtonAppearance, Menu, MenuItem, MenuPosition, MenuTrigger, Persona, PersonaConfig, PersonaSecondaryText
-};
+use orbital::components::{Avatar, AvatarColor, AvatarConfig, Button, ButtonAppearance, Icon, Menu, MenuItem, MenuPosition, MenuTrigger, Persona, PersonaConfig, PersonaSecondaryText, PresenceBadge, PresenceStatus};
 use orbital::{AuthContext, AuthSession, AuthenticatedUser};
 
 #[component]
@@ -64,12 +62,20 @@ pub fn UserMenu() -> impl IntoView {
                                     appearance=ButtonAppearance::Subtle
                                     attr:aria-label="User account menu"
                                 >
-                                    <Persona config=PersonaConfig::named(name)>
-                                         <PersonaSecondaryText slot>role</PersonaSecondaryText>
-                                     </Persona>
+                                    <div data-testid="presence-badge-avatar">
+                                        <PresenceBadge status=PresenceStatus::Available>
+                                            <Avatar config=AvatarConfig::with_color("Joe Dirt", AvatarColor::Azure) />
+                                        </PresenceBadge>
+                                    </div>
                                 </Button>
                             </MenuTrigger>
 
+                            <MenuItem value="user_prefs".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::LuSettings2 />
+                                    <span>"Preferences"</span>
+                                </div>
+                            </MenuItem>
                             <MenuItem value="logout".to_string()>
                                 <span data-testid="sign-out">"Log out"</span>
                             </MenuItem>

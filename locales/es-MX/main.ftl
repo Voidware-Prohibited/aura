@@ -17,6 +17,7 @@ nav-login = Iniciar sesión
 nav-site-config = Site Config
 config-page-title = Site Configuration
 config-general-heading = General
+config-theme-heading = Thema
 config-site-name-label = Site Name
 config-site-name-placeholder = Enter your site name
 config-secrets-heading = Secrets

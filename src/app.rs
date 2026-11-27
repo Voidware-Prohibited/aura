@@ -3,7 +3,7 @@
 use leptos::prelude::*;
 use leptos_fluent::{leptos_fluent, move_tr, tr, I18n};
 use leptos_meta::*;
-use leptos_router::components::{Route, Router, Routes};
+use leptos_router::components::{ParentRoute, Route, Router, Routes};
 use leptos_router::StaticSegment;
 use orbital::components::{
     AppBar, AppBarLeading, AppBarMaterial, AppBarPosition, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader,
@@ -22,7 +22,13 @@ use orbital_primitives::Switch;
 use orbital_theme::{set_density, set_theme_mode};
 use orbital_theme::{Density, OrbitalThemeProvider, Theme, ThemeMode};
 use crate::components;
+use crate::components::gameserver_shell::{GameServersSubShell};
+use crate::components::message_menu::{MessageCategory, MessageEntry, MessageMenu, MessageSeverity};
 use crate::components::nav_state::MenuNode;
+use crate::components::notification_menu::{NotificationCategory, NotificationEntry, NotificationMenu, NotificationSeverity};
+use crate::components::section_navs::{GameServersNav, ServerSettingsNav, UserSettingsNav};
+use crate::components::section_shell::SectionSubShell;
+use crate::pages::user_prefs::UserPrefs;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
@@ -54,14 +60,63 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
     )
 }
 
+#[component]
+fn ProtectedSiteConfig() -> impl IntoView {
+    use crate::components::auth_guard::RequireRole;
+    use crate::entities::user::Role;
+    view! {
+        <RequireRole min_role=Role::User>
+            <crate::pages::site_config::SiteConfigPage />
+        </RequireRole>
+    }
+}
+
+#[component]
+fn ServerSettingsShell() -> impl IntoView {
+    use crate::components::auth_guard::RequireRole;
+    use crate::entities::user::Role;
+
+    view! {
+        <RequireRole min_role=Role::Moderator>
+            <SectionSubShell sidebar=ViewFn::from(|| view! { <ServerSettingsNav /> }) />
+        </RequireRole>
+    }
+}
+
+#[component]
+fn UserSettingsShell() -> impl IntoView {
+    view! {
+        <SectionSubShell sidebar=ViewFn::from(|| view! { <UserSettingsNav /> }) />
+    }
+}
+
+
 /// Root: auth context + theme provider + routes.
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
     use crate::components::footer::AppFooter;
+    use crate::components::auth_guard::RequireRole;
+
+    // let auth = provide_auth_context(AuthSession::default());
+    // let _auth_resource = init_auth_resource(auth.clone());
 
     let auth = provide_auth_context(AuthSession::default());
-    let _auth_resource = init_auth_resource(auth.clone());
+
+    let session_resource = Resource::new(
+        || (),
+        |_| crate::server::auth::get_current_session(),
+    );
+
+    Effect::new(move |_| match session_resource.get() {
+        Some(Ok(Some(user))) => {
+            auth.session().set(AuthSession::Authenticated(user));
+        }
+        Some(Ok(None)) | Some(Err(_)) => {
+            auth.session().set(AuthSession::default());
+        }
+        None => {}
+    });
 
     let prefs = load_prefs();
     let theme = RwSignal::new(prefs.to_theme());
@@ -76,6 +131,7 @@ pub fn App() -> impl IntoView {
 
     let auth = provide_auth_context(AuthSession::default());
     let _auth_resource = init_auth_resource(auth.clone());
+    use crate::entities::user::Role;
 
     let prefs = load_prefs();
     let theme = RwSignal::new(prefs.to_theme());
@@ -85,21 +141,64 @@ pub fn App() -> impl IntoView {
     view! {
         <I18nProvider>
             <OrbitalThemeProvider theme=theme>
-                <Router>
-                    <DashboardChrome auth=auth theme=theme />
-                    <main style="padding: 24px; max-width: 720px; margin: 0 auto;">
-                        <Routes fallback=|| view! { <p>"Not found"</p> }>
-                            <Route path=StaticSegment("") view=HomePage/>
-                            <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
-                            <Route path=StaticSegment("config") view=crate::pages::site_config::SiteConfigPage/>
-                        </Routes>
-                    </main>
-                    <AppFooter>
-                        <a href="/privacy">"Privacy"</a>
-                        <a href="/terms">"Terms"</a>
-                        <a href="/status">"System Status"</a>
-                    </AppFooter>
-                </Router>
+                <Suspense fallback=move || view! { <div class="orbital-skeleton">"Restoring session..."</div> }>
+                    {move || {
+                        let auth = auth.clone();
+                        match session_resource.get() {
+                            Some(Ok(Some(user))) => {
+                                auth.session().set(AuthSession::Authenticated(user));
+                            }
+                            Some(Ok(None)) | Some(Err(_)) => {
+                                auth.session().set(AuthSession::default());
+                            }
+                            None => {}
+                        }
+
+                        view! {
+                            <Router>
+                                <DashboardChrome auth=auth theme=theme />
+                                <main style="padding: 24px;">
+                                    <Routes fallback=|| view! { <p>"Not found"</p> }>
+                                        <Route path=StaticSegment("") view=HomePage/>
+                                        // <Route path=StaticSegment("login") view=crate::pages::login::LoginPage/>
+                                        <ParentRoute path=StaticSegment("auth") view=leptos_router::nested_router::Outlet>
+                                            <Route path=StaticSegment("signin") view=crate::pages::login::LoginPage/>
+                                            // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
+                                        </ParentRoute>
+                                        <Route path=StaticSegment("status") view=crate::pages::status::Status/>
+                                        <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
+                                        <Route path=StaticSegment("user_prefs") view=crate::pages::user_prefs::UserPrefs/>
+                                        // <Route path=StaticSegment("config") view=ProtectedSiteConfig/>
+
+                                        <ParentRoute path=StaticSegment("servers") view=GameServersSubShell>
+                                            <Route path=StaticSegment("") view=ProtectedSiteConfig/>
+                                            <Route path=StaticSegment("console") view=ProtectedSiteConfig/>
+                                            <Route path=StaticSegment("players") view=ProtectedSiteConfig/>
+                                        </ParentRoute>
+
+                                        // 2. Server Settings Sub-Shell (Role-Gated)
+                                        <ParentRoute path=StaticSegment("config") view=ServerSettingsShell>
+                                            <Route path=StaticSegment("") view=ProtectedSiteConfig/>
+                                            // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
+                                            <Route path=StaticSegment("webhooks") view=UserPrefs/>
+                                        </ParentRoute>
+
+                                        // 3. User Settings Sub-Shell
+                                        <ParentRoute path=StaticSegment("settings") view=UserSettingsShell>
+                                            <Route path=StaticSegment("") view=UserPrefs/>
+                                            <Route path=StaticSegment("security") view=UserPrefs/>
+                                        </ParentRoute>
+                                    </Routes>
+                                </main>
+                                <AppFooter>
+                                    <a href="/privacy">"Privacy"</a>
+                                    <a href="/terms">"Terms"</a>
+                                    <a href="/status">"System Status"</a>
+                                </AppFooter>
+                            </Router>
+                        }
+                    }}
+                </Suspense>
             </OrbitalThemeProvider>
         </I18nProvider>
     }
@@ -116,6 +215,114 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
     use components::user_menu::UserMenu;
     use components::nav_items::build_nav_items;
     use std::option::Option::{None, Some};
+
+    let notifications = RwSignal::new(vec![
+        NotificationEntry {
+            id: "1".into(),
+            category: NotificationCategory::Security,
+            severity: NotificationSeverity::High,
+            text: "New public HMAC key added to Site Configuration by Admin.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+        NotificationEntry {
+            id: "2".into(),
+            category: NotificationCategory::System,
+            severity: NotificationSeverity::Information,
+            text: "Database backup completed successfully across all nodes.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+        NotificationEntry {
+            id: "3".into(),
+            category: NotificationCategory::Security,
+            severity: NotificationSeverity::High,
+            text: "New public HMAC key added to Site Configuration by Admin.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+        NotificationEntry {
+            id: "4".into(),
+            category: NotificationCategory::System,
+            severity: NotificationSeverity::Information,
+            text: "Database backup completed successfully across all nodes.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+        NotificationEntry {
+            id: "5".into(),
+            category: NotificationCategory::Security,
+            severity: NotificationSeverity::High,
+            text: "New public HMAC key added to Site Configuration by Admin.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+        NotificationEntry {
+            id: "6".into(),
+            category: NotificationCategory::System,
+            severity: NotificationSeverity::Information,
+            text: "Database backup completed successfully across all nodes.".into(),
+            unread: true,
+            href: Some("/config".into())
+        },
+    ]);
+
+    let messages = RwSignal::new(vec![
+        MessageEntry {
+            id: "m1".into(),
+            category: MessageCategory::System,
+            severity: MessageSeverity::High,
+            subject: "Welcome to the dashboard".into(),
+            excerpt: "Your account permissions and workspace settings are ready.".into(),
+            unread: true,
+            href: Some("/dashboard".into()),
+        },
+        MessageEntry {
+            id: "m2".into(),
+            category: MessageCategory::User,
+            severity: MessageSeverity::High,
+            subject: "HMAC key rotation schedule".into(),
+            excerpt: "Can we rotate the staging webhook public key this Friday?".into(),
+            unread: true,
+            href: Some("/config".into()),
+        },
+        MessageEntry {
+            id: "m3".into(),
+            category: MessageCategory::System,
+            severity: MessageSeverity::High,
+            subject: "Welcome to the dashboard".into(),
+            excerpt: "Your account permissions and workspace settings are ready.".into(),
+            unread: true,
+            href: Some("/dashboard".into()),
+        },
+        MessageEntry {
+            id: "m4".into(),
+            category: MessageCategory::User,
+            severity: MessageSeverity::High,
+            subject: "HMAC key rotation schedule".into(),
+            excerpt: "Can we rotate the staging webhook public key this Friday?".into(),
+            unread: true,
+            href: Some("/config".into()),
+        },
+        MessageEntry {
+            id: "m5".into(),
+            category: MessageCategory::System,
+            severity: MessageSeverity::High,
+            subject: "Welcome to the dashboard".into(),
+            excerpt: "Your account permissions and workspace settings are ready.".into(),
+            unread: true,
+            href: Some("/dashboard".into()),
+        },
+        MessageEntry {
+            id: "m6".into(),
+            category: MessageCategory::User,
+            severity: MessageSeverity::High,
+            subject: "HMAC key rotation schedule".into(),
+            excerpt: "Can we rotate the staging webhook public key this Friday?".into(),
+            unread: true,
+            href: Some("/config".into()),
+        },
+    ]);
 
     view! {
         <AppNavProvider items=build_nav_items()>
@@ -154,6 +361,8 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
                                 <ThemeSwitcher theme=theme />
                                 <DensitySwitcher density=theme />
                                 <LanguageSwitcher />
+                                <MessageMenu messages=messages />
+                                <NotificationMenu notifications=notifications />
                             </div>
                         </CollapsibleSlot>
                         <UserMenu />
@@ -166,6 +375,8 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
 
 #[component]
 fn AuthControls(auth: orbital::AuthContext, session: RwSignal<AuthSession>) -> impl IntoView {
+    use crate::components::auth_guard::RequireRole;
+    use crate::entities::user::Role;
     view! {
         {move || match session.get() {
             AuthSession::Anonymous(_) => view! {

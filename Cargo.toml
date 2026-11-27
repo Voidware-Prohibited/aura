@@ -23,7 +23,7 @@ leptos-fluent = { version = "0.3", features = ["json5"] }
 cfg-if = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-uuid = { version = "1", features = ["v4", "serde"] }
+uuid = { version = "1", features = ["v4", "serde"], optional = true }
 
 # Backend-only dependencies
 migration = { path = "migration", optional = true }
@@ -42,10 +42,10 @@ async-trait = { version = "0.1", optional = true }
 
 axum = { version = "0.8", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"], optional = true }
+any_spawner = { version = "0.3", features = ["futures-executor", "tokio"], optional = true }
 tower-http = { version = "0.6", features = ["fs"], optional = true }
 simple_logger = { version = "5.0", optional = true }
 log = { version = "0.4", optional = true }
-any_spawner = { version = "0.3", features = ["futures-executor"], optional = true }
 
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false, optional = true }
 hmac = { version = "0.12", optional = true }
@@ -57,6 +57,17 @@ console_error_panic_hook = { version = "0.1", optional = true }
 console_log = { version = "1.0", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 web-sys = { version = "0.3", optional = true, features = ["Window", "Storage"] }
+
+icondata = "0.4.0"
+urlencoding = { version = "2.1.3", optional = true }
+futures = "0.3.34"
+base64 = "0.22.1"
+argon2 = { version = "0.6.0", optional = true }
+password-hash = "0.6.1"
+rand_core = "0.9.5"
+once_cell = "1.21.4"
+rand = "0.9.5"
+subtle = "2.6.1"
 
 [features]
 default = []
@@ -88,6 +99,7 @@ ssr = [
     "dep:log",
     "dep:any_spawner",
     "dep:reqwest",
+    "dep:urlencoding",
     "dep:hmac",
     "dep:sha2",
     "dep:hex",
@@ -96,6 +108,8 @@ ssr = [
     "dep:sea-orm",
     "dep:sea-orm-migration",
     "dep:async-trait",
+    "dep:uuid",
+    "dep:argon2",
 ]
 
 [[workspace.metadata.leptos]]
@@ -118,3 +132,12 @@ disable-erase-components = true
 name = "authenticated-dashboard"
 path = "src/main.rs"
 required-features = ["ssr"]
+
+[build-dependencies]
+icondata = "0.4.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { version = "1", features = ["v4", "js"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+

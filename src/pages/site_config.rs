@@ -3,15 +3,26 @@
 };
 use leptos::prelude::*;
 use leptos_fluent::tr;
+use orbital::{AuthContext, AuthSession};
+use orbital::components::{Button, ButtonAppearance};
 
 #[component]
 pub fn SiteConfigPage() -> impl IntoView {
-    let config_resource = Resource::new(|| (), |_| get_site_config());
+    let auth = expect_context::<AuthContext>();
+    let session = auth.session();
+
+    let caller_email = move || match session.get() {
+        AuthSession::Authenticated(user) => user.email.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+
+    let config_resource = Resource::new(caller_email, |email| get_site_config(email));
     let save_action = ServerAction::<SaveSiteConfig>::new();
 
     let site_name = RwSignal::new(String::new());
     let hmac_keys = RwSignal::new(Vec::<HmacKeyItem>::new());
     let initialized = RwSignal::new(false);
+
 
     // Hydrate local form signals once initial DB config loads
     Effect::new(move |_| {
@@ -37,6 +48,7 @@ pub fn SiteConfigPage() -> impl IntoView {
     let on_submit = move |ev: leptos::ev::SubmitEvent| {
         ev.prevent_default();
         save_action.dispatch(SaveSiteConfig {
+            caller_email: caller_email(),
             payload: SiteConfigDto {
                 site_name: site_name.get(),
                 hmac_keys: hmac_keys.get(),
@@ -46,13 +58,13 @@ pub fn SiteConfigPage() -> impl IntoView {
 
     view! {
         <div class="orbital-container max-w-3xl mx-auto p-6 space-y-8">
-            <h1 class="orbital-heading text-2xl font-bold">{move || tr!("config-page-title")}</h1>
+            <h2 class="orbital-heading text-2xl font-bold">{move || tr!("config-page-title")}</h2>
 
             <Suspense fallback=move || view! { <div class="orbital-skeleton">"Loading..."</div> }>
                 {move || match config_resource.get() {
-                    Some(Err(_)) => view! {
+                    Some(Err(e)) => view! {
                         <div class="orbital-alert orbital-alert-error">
-                            {move || tr!("config-unauthorized")}
+                            {e.to_string()}
                         </div>
                     }.into_any(),
                     Some(Ok(_)) => view! {
@@ -75,6 +87,27 @@ pub fn SiteConfigPage() -> impl IntoView {
                                         required
                                     />
                                 </div>
+                            </section>
+
+                            // THEME SECTION
+                            <section class="orbital-card p-6 space-y-4">
+                                <h2 class="text-lg font-semibold border-b pb-2">
+                                    {move || tr!("config-general-heading")}
+                                </h2>
+                                <div class="flex flex-col gap-1">
+                                    <label class="text-sm font-medium">
+                                        {move || tr!("config-site-name-label")}
+                                    </label>
+                                    <input
+                                        type="text"
+                                        class="orbital-input"
+                                        placeholder=move || tr!("config-site-name-placeholder")
+                                        prop:value=move || site_name.get()
+                                    />
+                                </div>
+                                <Button appearance=ButtonAppearance::Primary>
+                                    "Save"
+                                </Button>
                             </section>
 
                             // SECRETS SECTION

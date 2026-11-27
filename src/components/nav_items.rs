@@ -35,6 +35,12 @@ pub fn build_nav_items() -> Vec<MenuNode> {
                     children: vec![],
                 },
                 MenuNode {
+                    label_key: "servers",
+                    href: Some("/servers"),
+                    min_role: UserRole::Member,
+                    children: vec![],
+                },
+                MenuNode {
                     label_key: "nav-regions",
                     href: None,
                     min_role: UserRole::Member,

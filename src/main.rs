@@ -22,7 +22,7 @@ async fn orbital_baseline_css() -> impl axum::response::IntoResponse {
     )
 }
 
-#[tokio::main(flavor = "current_thread")]
+#[tokio::main]
 async fn main() {
     let _ = dotenvy::dotenv();
 
@@ -31,7 +31,8 @@ async fn main() {
     };
     use tower_http::services::ServeFile;
     simple_logger::init_with_level(log::Level::Info).expect("logger");
-    any_spawner::Executor::init_futures_executor().expect("futures executor");
+    // any_spawner::Executor::init_futures_executor().expect("futures executor");
+    any_spawner::Executor::init_tokio().expect("tokio executor");
 
     // Ensure public/ exists and write the CSS file on server startup
     let _ = std::fs::create_dir_all("public");
@@ -53,6 +54,8 @@ async fn main() {
         .await
         .expect("Failed to run database migrations");
 
+    authenticated_dashboard::server::bootstrap::init_admin_bootstrap(&db).await;
+
     let db_for_routes = db.clone();
     let db_for_server_fns = db.clone();
 
@@ -64,14 +67,19 @@ async fn main() {
     let leptos_options_state = leptos_options.clone();
     let main_css_path = format!("{}/pkg/authenticated-dashboard.css", leptos_options.site_root);
 
+    let db_routes = db.clone();
+    let db_api = db.clone();
+    let db_fallback = db.clone();
+
     let app = Router::new()
+        .merge(authenticated_dashboard::server::oauth::oauth_routes(db.clone()))
         .route(
             "/api/{*fn_name}",
-            axum::routing::post(move |req| {
+            axum::routing::any(move |req| {
                 let db = db_for_server_fns.clone();
                 leptos_axum::handle_server_fns_with_context(
                     move || {
-                        provide_context(db.clone());
+                        leptos::prelude::provide_context(db.clone());
                     },
                     req,
                 )
@@ -85,15 +93,20 @@ async fn main() {
             &leptos_options,
             routes,
             move || {
-                provide_context(db_for_routes.clone());
+                leptos::prelude::provide_context(db_for_routes.clone());
             },
             {
                 let leptos_options = leptos_options.clone();
                 move || shell(leptos_options.clone())
             },
         )
-        .fallback(leptos_axum::file_and_error_handler(shell))
-        .with_state(leptos_options_state);
+        .fallback(leptos_axum::file_and_error_handler_with_context(
+            move || {
+                leptos::prelude::provide_context(db_fallback.clone());
+            },
+            shell,
+        ))
+        .with_state(leptos_options);
 
     log::info!("authenticated-dashboard listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(&addr)
