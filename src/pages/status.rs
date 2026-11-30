@@ -1,23 +1,20 @@
 ﻿use leptos::prelude::*;
-use orbital::components::{Card, CardContent, CardHeader, CardHeaderDescription, Subtitle1, Title3};
+use orbital::components::{Card, CardContent, CardHeader, CardHeaderDescription, Flex, FlexGap, FlexWrap, Subtitle1, Title3};
+use crate::components::server_status_summary_widget::ServerStatusSummaryWidget;
 
 #[component]
 pub fn Status() -> impl IntoView {
     use crate::components::status_backend::StatusBackend;
     view! {
-        <div data-testid="dashboard-card">
-            <StatusBackend />
-            <Card>
-                <CardHeader>
-                    <Title3>"Protected dashboard"</Title3>
-                    <CardHeaderDescription slot>
-                        "Visible only when AuthSession::Authenticated. Theme/density prefs persist in localStorage."
-                    </CardHeaderDescription>
-                </CardHeader>
-                <CardContent>
-                    <Subtitle1>"Welcome — auth gate passed."</Subtitle1>
-                </CardContent>
-            </Card>
+        <div data-testid="status-page" class="w-full h-full">
+            <Flex gap=FlexGap::Medium full_width=true fill=true wrap=FlexWrap::Wrap class="w-full min-h-full content-start">
+                <ServerStatusSummaryWidget />
+                <ServerStatusSummaryWidget />
+                <ServerStatusSummaryWidget />
+                <ServerStatusSummaryWidget />
+                <ServerStatusSummaryWidget />
+                <ServerStatusSummaryWidget />
+            </Flex>
         </div>
     }
 }

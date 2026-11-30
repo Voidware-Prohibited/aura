@@ -1,13 +1,24 @@
-﻿use leptos::prelude::*;
+use leptos::prelude::*;
 use leptos_fluent::I18n;
+use orbital::components::{Select, SelectSize};
 
 #[component]
 pub fn LanguageSwitcher() -> impl IntoView {
     let i18n = expect_context::<I18n>();
+    let language_value = RwSignal::new(String::new());
+    let selected_language_value = RwSignal::new(i18n.language.get_untracked().id.to_string());
+
+    // Keep Select updated if language changes elsewhere
+    Effect::new(move |_| {
+        let current_id = i18n.language.get().id.to_string();
+        if selected_language_value.get_untracked() != current_id {
+            selected_language_value.set(current_id);
+        }
+    });
 
     view! {
-        <select
-            aria-label="Language"
+        <Select bind=selected_language_value
+            // aria-label="Language"
             on:change=move |ev| {
                 let code = event_target_value(&ev);
                 if let Some(lang) = i18n.languages.iter().find(|l| l.id.to_string() == code) {
@@ -31,6 +42,6 @@ pub fn LanguageSwitcher() -> impl IntoView {
                     }
                 })
                 .collect_view()}
-        </select>
+        </Select>
     }
 }

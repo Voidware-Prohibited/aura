@@ -1,10 +1,11 @@
-﻿use crate::server::site_config::{
+﻿use leptos::attr::value;
+use crate::server::site_config::{
     get_site_config, save_site_config, HmacKeyItem, SaveSiteConfig, SiteConfigDto,
 };
 use leptos::prelude::*;
 use leptos_fluent::tr;
 use orbital::{AuthContext, AuthSession};
-use orbital::components::{Button, ButtonAppearance};
+use orbital::components::{Button, ButtonAppearance, Field, Image, ImageConfig, ImageShape, Input, InputAppearance, InputBind, InputRule, Select};
 
 #[component]
 pub fn SiteConfigPage() -> impl IntoView {
@@ -56,9 +57,13 @@ pub fn SiteConfigPage() -> impl IntoView {
         });
     };
 
+    let value = RwSignal::new(String::new());
+    let general_site_name_value = RwSignal::new(String::new());
+    let theme_default_mode_value = RwSignal::new(String::new());
+
     view! {
         <div class="orbital-container max-w-3xl mx-auto p-6 space-y-8">
-            <h2 class="orbital-heading text-2xl font-bold">{move || tr!("config-page-title")}</h2>
+            <h2 class="orbital-heading text-2xl font-bold" style="margin-top: 0;">{move || tr!("config-general-heading")}</h2>
 
             <Suspense fallback=move || view! { <div class="orbital-skeleton">"Loading..."</div> }>
                 {move || match config_resource.get() {
@@ -71,51 +76,53 @@ pub fn SiteConfigPage() -> impl IntoView {
                         <form on:submit=on_submit class="space-y-8">
                             // GENERAL SECTION
                             <section class="orbital-card p-6 space-y-4">
-                                <h2 class="text-lg font-semibold border-b pb-2">
+                                <h3 class="text-lg font-semibold border-b pb-2">
                                     {move || tr!("config-general-heading")}
-                                </h2>
+                                </h3>
                                 <div class="flex flex-col gap-1">
-                                    <label class="text-sm font-medium">
-                                        {move || tr!("config-site-name-label")}
-                                    </label>
-                                    <input
-                                        type="text"
-                                        class="orbital-input"
-                                        placeholder=move || tr!("config-site-name-placeholder")
+                                    <Field label=Signal::derive(move || tr!("config-general-heading"))>
+                                        <Input bind=value appearance=InputAppearance::with_placeholder("Aspira")
                                         prop:value=move || site_name.get()
-                                        on:input=move |ev| site_name.set(event_target_value(&ev))
-                                        required
-                                    />
+                                        on:input=move |ev| site_name.set(event_target_value(&ev)) />
+                                    </Field>
+                                </div>
+                                <div style="float: right">
+                                    <Button appearance=ButtonAppearance::Primary>
+                                        "Save"
+                                    </Button>
                                 </div>
                             </section>
 
                             // THEME SECTION
                             <section class="orbital-card p-6 space-y-4">
-                                <h2 class="text-lg font-semibold border-b pb-2">
-                                    {move || tr!("config-general-heading")}
-                                </h2>
-                                <div class="flex flex-col gap-1">
-                                    <label class="text-sm font-medium">
-                                        {move || tr!("config-site-name-label")}
-                                    </label>
-                                    <input
-                                        type="text"
-                                        class="orbital-input"
-                                        placeholder=move || tr!("config-site-name-placeholder")
-                                        prop:value=move || site_name.get()
-                                    />
+                                <h3 class="text-lg font-semibold border-b pb-2">
+                                    {move || tr!("config-theme-heading")}
+                                </h3>
+                                <div data-testid="image-rounded">
+                                    <Image config=ImageConfig::framed(
+                                        "https://picsum.photos/80",
+                                        "Rounded thumbnail",
+                                        "80px",
+                                        "80px",
+                                    ).with_shape(ImageShape::Rounded) />
                                 </div>
                                 <Button appearance=ButtonAppearance::Primary>
                                     "Save"
                                 </Button>
+                                <Field label="Default Mode">
+                                        <Select bind=theme_default_mode_value>
+                                            <option value="light">"Light Mode"</option>
+                                            <option value="dark">"Dark Mode"</option>
+                                        </Select>
+                                </Field>
                             </section>
 
                             // SECRETS SECTION
                             <section class="orbital-card p-6 space-y-4">
                                 <div class="flex items-center justify-between border-b pb-2">
-                                    <h2 class="text-lg font-semibold">
+                                    <h3 class="text-lg font-semibold">
                                         {move || tr!("config-secrets-heading")}
-                                    </h2>
+                                    </h3>
                                     <button
                                         type="button"
                                         class="orbital-btn orbital-btn-secondary text-sm"

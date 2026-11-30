@@ -15,9 +15,23 @@ nav-eu-central = EU-Central
 nav-open-menu = Open navigation menu
 nav-site-config = Site Config
 nav-login = Login
+user-prefs-page-title = Preferences
+user-prefs-appearance-title = Appearance
 config-page-title = Site Configuration
 config-general-heading = General
 config-theme-heading = Theme
+
+input-save = Save
+input-cancel = Cancel
+
+config-brand-icon-heading = Icon
+config-brand-primary-color-heading = Primary Color
+config-brand-secondary-color-heading = Secondary Color
+config-brand-background-color-heading = Background Color
+config-brand-background-image-heading = Background Image
+
+config-theme-surface-style = Surface Style
+
 config-site-name-label = Site Name
 config-site-name-placeholder = Enter your site name
 config-secrets-heading = Secrets

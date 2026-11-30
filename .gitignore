@@ -21,6 +21,9 @@ __dev_scripts/
 leptos.log
 Cargo.toml.tmp
 
+.idea
+.sass-cache
+
 # Local SQLite databases and WAL/SHM journal files
 dev_store.db
 *.db

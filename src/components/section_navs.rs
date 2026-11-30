@@ -1,4 +1,4 @@
-﻿use leptos::prelude::*;
+use leptos::prelude::*;
 use leptos_fluent::tr;
 use leptos_router::hooks::{use_location, use_navigate};
 use orbital::components::Icon;
@@ -21,6 +21,7 @@ pub struct NavSectionSpec {
 pub fn ScopedSidebarNav(
     aria_label: &'static str,
     sections: Vec<NavSectionSpec>,
+    #[prop(into)] title: TextProp,
 ) -> AnyView {
     let location = use_location();
     let navigate = use_navigate();
@@ -30,7 +31,7 @@ pub fn ScopedSidebarNav(
             aria-label=aria_label
             style="display: flex; flex-direction: column; gap: 18px; padding: 12px; border-radius: 8px; background: var(--colorNeutralBackground2, rgba(128,128,128,0.06)); border: 1px solid var(--colorNeutralStroke2, rgba(128,128,128,0.18));"
         >
-        <h1 style="font=size: 0.85em;">{move || tr!("config-page-title")}</h1>
+        <h1 style="font-size: 22px; font-weight: 500; margin: 4px 0 0 10px;">{move || title.get()}</h1>
             {sections
                 .into_iter()
                 .map(|section| {
@@ -49,7 +50,7 @@ pub fn ScopedSidebarNav(
                                     let href = item.href;
                                     let is_active = move || {
                                         let path = location.pathname.get();
-                                        path == href || (href != "/servers" && href != "/config" && href != "/settings" && path.starts_with(href))
+                                        path == href || (href != "/servers" && href != "/config" && href != "/user/prefs" && path.starts_with(href))
                                     };
 
                                     view! {
@@ -133,7 +134,7 @@ pub fn GameServersNav() -> AnyView {
     ];
 
     view! {
-        <ScopedSidebarNav aria_label="Game Servers Navigation" sections=sections />
+        <ScopedSidebarNav aria_label="Game Servers Navigation" sections=sections title=move || tr!("config-page-title")/>
     }
         .into_any()
 }
@@ -190,7 +191,7 @@ pub fn ServerSettingsNav() -> AnyView {
     ];
 
     view! {
-        <ScopedSidebarNav aria_label="Server Settings Navigation" sections=sections />
+        <ScopedSidebarNav aria_label="Server Settings Navigation" sections=sections title=move || tr!("config-page-title")/>
     }
         .into_any()
 }
@@ -200,27 +201,42 @@ pub fn ServerSettingsNav() -> AnyView {
 pub fn UserSettingsNav() -> AnyView {
     let sections = vec![
         NavSectionSpec {
-            heading: "Account",
+            heading: "",
             items: vec![
                 NavLinkSpec {
-                    label: "Profile & Display",
+                    label: "Account",
+                    href: "/user/prefs/account",
+                    icon: icondata::AiUserOutlined,
+                },
+                NavLinkSpec {
+                    label: "Profile",
                     href: "/settings",
                     icon: icondata::AiUserOutlined,
                 },
                 NavLinkSpec {
-                    label: "Security & Sessions",
-                    href: "/settings/security",
-                    icon: icondata::AiLockOutlined,
+                    label: "Appearance",
+                    href: "/user/prefs/appearance",
+                    icon: icondata::AiUserOutlined,
+                },
+                NavLinkSpec {
+                    label: "Accessibility",
+                    href: "/user/prefs/accessibility",
+                    icon: icondata::AiUserOutlined,
                 },
             ],
         },
         NavSectionSpec {
-            heading: "Preferences",
+            heading: "Security",
             items: vec![
                 NavLinkSpec {
                     label: "Notifications",
                     href: "/settings/notifications",
                     icon: icondata::AiBellOutlined,
+                },
+                NavLinkSpec {
+                    label: "Sessions",
+                    href: "/settings/security",
+                    icon: icondata::AiLockOutlined,
                 },
                 NavLinkSpec {
                     label: "API Tokens",
@@ -232,7 +248,7 @@ pub fn UserSettingsNav() -> AnyView {
     ];
 
     view! {
-        <ScopedSidebarNav aria_label="User Settings Navigation" sections=sections />
+        <ScopedSidebarNav aria_label="User Settings Navigation" sections=sections title=move || tr!("user-prefs-page-title")/>
     }
         .into_any()
 }

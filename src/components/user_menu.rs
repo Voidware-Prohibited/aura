@@ -1,5 +1,5 @@
 ﻿use leptos::prelude::*;
-use orbital::components::{Avatar, AvatarColor, AvatarConfig, Button, ButtonAppearance, Icon, Menu, MenuItem, MenuPosition, MenuTrigger, Persona, PersonaConfig, PersonaSecondaryText, PresenceBadge, PresenceStatus};
+use orbital::components::{Avatar, AvatarColor, AvatarConfig, Button, ButtonAppearance, ButtonSize, Divider, Flex, FlexGap, Icon, IdentityCard, Menu, MenuItem, MenuPosition, MenuTrigger, Persona, PersonaConfig, PersonaSecondaryText, PresenceBadge, PresenceStatus};
 use orbital::{AuthContext, AuthSession, AuthenticatedUser};
 
 #[component]
@@ -70,14 +70,74 @@ pub fn UserMenu() -> impl IntoView {
                                 </Button>
                             </MenuTrigger>
 
+                            <div data-testid="icon-color-neutral" style="display: flex; min-width: 200px; align-items: center; gap: 16px; margin: 16px 16px 4px 16px;">
+                                <div style="width: 100%">
+                                    <IdentityCard
+                                        embedded=true
+                                        name="Jane Doe"
+                                        title="Jane Doe"
+                                        subtitle="Admin"
+                                        avatar_size=32
+                                    />
+                                </div>
+                                <Button icon=icondata::ChSwapHorizontal appearance=ButtonAppearance::Subtle />
+                            </div>
+                            <Button appearance=ButtonAppearance::Subtle size=ButtonSize::Small>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <span data-testid="status-message-emoji">"🎮"</span>
+                                    <span data-testid="status-message">"Status Message"</span>
+                                </div>
+                            </Button>
+                            <Divider />
+                            <MenuItem value="user_profile".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::AiUserOutlined />
+                                    <a href="/user/">"Profile"</a>
+                                </div>
+                            </MenuItem>
+                             <MenuItem value="user_favorites".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::AiHeartOutlined />
+                                    <a href="/user/favorites">"Favorites"</a>
+                                </div>
+                            </MenuItem>
+                            <MenuItem value="user_organizations".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::OcOrganizationLg />
+                                    <a href="/user/organizations">"Organizations"</a>
+                                </div>
+                            </MenuItem>
+                            <MenuItem value="user_teams".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::AiTeamOutlined />
+                                    <a href="/user/teams">"Teams"</a>
+                                </div>
+                            </MenuItem>
+                            <Divider />
                             <MenuItem value="user_prefs".to_string()>
                                 <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
                                     <Icon icon=icondata::LuSettings2 />
-                                    <span>"Preferences"</span>
+                                    <a href="/user/prefs">"Preferences"</a>
                                 </div>
                             </MenuItem>
+                            <MenuItem value="user_appearance".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::FaPaintbrushSolid />
+                                    <a href="/user/prefs/appearance">"Appearance"</a>
+                                </div>
+                            </MenuItem>
+                            <MenuItem value="user_accessibility".to_string()>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::BsUniversalAccessCircle />
+                                    <a href="/user/prefs/accessibility">"Accessibility"</a>
+                                </div>
+                            </MenuItem>
+                            <Divider />
                             <MenuItem value="logout".to_string()>
-                                <span data-testid="sign-out">"Log out"</span>
+                                <div data-testid="icon-color-neutral" style="display: flex; align-items: center; gap: 8px;">
+                                    <Icon icon=icondata::FiLogOut />
+                                    <span data-testid="sign-out">"Sign out"</span>
+                                </div>
                             </MenuItem>
                         </Menu>
                     </div>

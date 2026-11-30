@@ -8,11 +8,9 @@ pub fn StatusBackend() -> impl IntoView {
     view! {
         <section class="dashboard-card">
             <div class="flex items-center justify-between">
-                <h3>"API Backend Connection"</h3>
                 <button on:click=move |_| status_resource.refetch()>
                     "Refresh"
                 </button>
-            </div>
 
             <Suspense fallback=move || view! { <p>"Checking HMAC connection..."</p> }>
                 {move || {
@@ -38,6 +36,7 @@ pub fn StatusBackend() -> impl IntoView {
                     })
                 }}
             </Suspense>
+            </div>
         </section>
     }
 }

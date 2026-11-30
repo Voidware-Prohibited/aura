@@ -1,5 +1,6 @@
 ﻿use leptos::prelude::*;
 use orbital::components::{Caption1, Divider, Flex, FlexAlign, FlexGap, FlexJustify};
+use crate::components::language_switcher_small::{LanguageSwitcherSmall, LanguageSwitcherSmallProps};
 
 #[component]
 pub fn AppFooter(
@@ -17,6 +18,7 @@ pub fn AppFooter(
                     <Caption1>"© 2026 Aspira. All rights reserved."</Caption1>
 
                     <div class="orb-app-footer-links">
+                        <LanguageSwitcherSmall />
                         {children.map(|c| c())}
                     </div>
                 </Flex>

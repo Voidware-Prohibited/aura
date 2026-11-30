@@ -298,6 +298,7 @@ dependencies = [
  "log",
  "migration",
  "once_cell",
+ "orbital-charts",
  "orbital-primitives",
  "orbital-theme",
  "orbital-ui",

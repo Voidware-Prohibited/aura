@@ -29,6 +29,7 @@ use crate::components::notification_menu::{NotificationCategory, NotificationEnt
 use crate::components::section_navs::{GameServersNav, ServerSettingsNav, UserSettingsNav};
 use crate::components::section_shell::SectionSubShell;
 use crate::pages::user_prefs::UserPrefs;
+use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
@@ -97,6 +98,7 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     use crate::components::footer::AppFooter;
     use crate::components::auth_guard::RequireRole;
+    use leptos::ev::Event;
 
     // let auth = provide_auth_context(AuthSession::default());
     // let _auth_resource = init_auth_resource(auth.clone());
@@ -135,8 +137,32 @@ pub fn App() -> impl IntoView {
 
     let prefs = load_prefs();
     let theme = RwSignal::new(prefs.to_theme());
-
+    provide_context(theme);
     persist_theme_effect(theme);
+
+    // BEGIN Track Scrolling State
+    let header_hidden = RwSignal::new(false);
+    let last_scroll_top = RwSignal::new(0.0_f64);
+
+    let on_main_scroll = move |ev: Event| {
+    let target = event_target::<leptos::web_sys::HtmlElement>(&ev);
+    let current = target.scroll_top() as f64;
+    let previous = last_scroll_top.get_untracked();
+
+    if current <= 10.0 {
+        // Always show when near the top of the page
+        header_hidden.set(false);
+    } else if current > previous + 5.0 {
+        // Scrolling down -> slide header up
+        header_hidden.set(true);
+    } else if current < previous - 5.0 {
+        // Scrolling up -> slide header back down
+        header_hidden.set(false);
+    }
+
+    last_scroll_top.set(current);
+    };
+    // END Track Scrolling State
 
     view! {
         <I18nProvider>
@@ -156,45 +182,61 @@ pub fn App() -> impl IntoView {
 
                         view! {
                             <Router>
-                                <DashboardChrome auth=auth theme=theme />
-                                <main style="padding: 24px;">
-                                    <Routes fallback=|| view! { <p>"Not found"</p> }>
-                                        <Route path=StaticSegment("") view=HomePage/>
-                                        // <Route path=StaticSegment("login") view=crate::pages::login::LoginPage/>
-                                        <ParentRoute path=StaticSegment("auth") view=leptos_router::nested_router::Outlet>
-                                            <Route path=StaticSegment("signin") view=crate::pages::login::LoginPage/>
-                                            // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
-                                        </ParentRoute>
-                                        <Route path=StaticSegment("status") view=crate::pages::status::Status/>
-                                        <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
-                                        <Route path=StaticSegment("user_prefs") view=crate::pages::user_prefs::UserPrefs/>
-                                        // <Route path=StaticSegment("config") view=ProtectedSiteConfig/>
+                                <div style="display: flex; flex-direction: column; height: 100vh; overflow: hidden;">
+                                    <DashboardChrome auth=auth theme=theme />
+                                    <main style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 24px;">
+                                        // <div class="app-header-wrapper" class:header-hidden=move || header_hidden.get() >
+                                        //     <DashboardChrome auth=auth theme=theme />
+                                        // </div>
+                                        <div style="flex: 1; padding: 24px;">
+                                            <Routes fallback=|| view! { <p>"Not found"</p> }>
+                                                <Route path=StaticSegment("") view=HomePage/>
+                                                // <Route path=StaticSegment("login") view=crate::pages::login::LoginPage/>
+                                                <ParentRoute path=StaticSegment("auth") view=leptos_router::nested_router::Outlet>
+                                                    <Route path=StaticSegment("signin") view=crate::pages::login::LoginPage/>
+                                                    // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
+                                                </ParentRoute>
+                                                <Route path=StaticSegment("status") view=crate::pages::status::Status/>
+                                                <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
+                                                <Route path=StaticSegment("user_prefs") view=crate::pages::user_prefs::UserPrefs/>
+                                                // <Route path=StaticSegment("config") view=ProtectedSiteConfig/>
 
-                                        <ParentRoute path=StaticSegment("servers") view=GameServersSubShell>
-                                            <Route path=StaticSegment("") view=ProtectedSiteConfig/>
-                                            <Route path=StaticSegment("console") view=ProtectedSiteConfig/>
-                                            <Route path=StaticSegment("players") view=ProtectedSiteConfig/>
-                                        </ParentRoute>
+                                                <ParentRoute path=StaticSegment("servers") view=GameServersSubShell>
+                                                    <Route path=StaticSegment("") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("console") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("players") view=ProtectedSiteConfig/>
+                                                </ParentRoute>
 
-                                        // 2. Server Settings Sub-Shell (Role-Gated)
-                                        <ParentRoute path=StaticSegment("config") view=ServerSettingsShell>
-                                            <Route path=StaticSegment("") view=ProtectedSiteConfig/>
-                                            // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
-                                            <Route path=StaticSegment("webhooks") view=UserPrefs/>
-                                        </ParentRoute>
+                                                // 2. Server Settings Sub-Shell (Role-Gated)
+                                                <ParentRoute path=StaticSegment("config") view=ServerSettingsShell>
+                                                    <Route path=StaticSegment("") view=ProtectedSiteConfig/>
+                                                    // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
+                                                    <Route path=StaticSegment("webhooks") view=UserPrefs/>
+                                                </ParentRoute>
 
-                                        // 3. User Settings Sub-Shell
-                                        <ParentRoute path=StaticSegment("settings") view=UserSettingsShell>
-                                            <Route path=StaticSegment("") view=UserPrefs/>
-                                            <Route path=StaticSegment("security") view=UserPrefs/>
-                                        </ParentRoute>
-                                    </Routes>
-                                </main>
-                                <AppFooter>
-                                    <a href="/privacy">"Privacy"</a>
-                                    <a href="/terms">"Terms"</a>
-                                    <a href="/status">"System Status"</a>
-                                </AppFooter>
+                                                // 3. User Settings Sub-Shell
+                                                <ParentRoute path=StaticSegment("settings") view=UserSettingsShell>
+                                                    <Route path=StaticSegment("") view=UserPrefs/>
+                                                    <Route path=StaticSegment("security") view=UserPrefs/>
+                                                </ParentRoute>
+
+                                                <ParentRoute path=StaticSegment("user") view=UserSettingsShell>
+                                                    <Route path=StaticSegment("") view=UserPrefs/>
+                                                    <ParentRoute path=StaticSegment("prefs") view=leptos_router::nested_router::Outlet>
+                                                        <Route path=StaticSegment("") view=UserPrefs/>
+                                                        <Route path=StaticSegment("account") view=UserPrefs/>
+                                                        <Route path=StaticSegment("appearance") view=UserPrefsAppearancePage/>
+                                                    </ParentRoute>
+                                                </ParentRoute>
+                                            </Routes>
+                                        </div>
+                                        <AppFooter>
+                                            <a href="/privacy">"Privacy"</a>
+                                            <a href="/terms">"Terms"</a>
+                                            <a href="/status">"System Status"</a>
+                                        </AppFooter>
+                                    </main>
+                                </div>
                             </Router>
                         }
                     }}
@@ -359,8 +401,6 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
                         <CollapsibleSlot>
                             <div style="display: flex; gap: 12px; align-items: center;">
                                 <ThemeSwitcher theme=theme />
-                                <DensitySwitcher density=theme />
-                                <LanguageSwitcher />
                                 <MessageMenu messages=messages />
                                 <NotificationMenu notifications=notifications />
                             </div>

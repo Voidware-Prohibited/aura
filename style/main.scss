@@ -22,6 +22,141 @@ body {
 	justify-content: center;
 }
 
+.server-status-summary-presence {
+	margin: 4px 4px 4px 12px;
+}
+
+.server-status-summary-title-id {
+	font-weight: 600;
+	margin-right: 4px;
+}
+
+.server-status-summary-title {
+	font-weight: 400;
+	color: var(--orb-color-text-secondary);
+	font-size: 0.975rem;
+	letter-spacing: -0.02em;
+	word-spacing: -0.05em;
+	margin-bottom: 0.5rem;
+}
+
+.server-status-summary-list .orbital-list__item {
+	min-height: 32px;
+	padding-left: var(--orb-space-block-snudge);
+	padding-right: var(--orb-space-block-snudge);
+	padding-top: var(--orb-space-block-snudge)/2;
+	padding-bottom: var(--orb-space-block-snudge)/2;
+}
+
+.app-header-wrapper {
+	position: sticky;
+	top: 0;
+	z-index: 50;
+	transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+	will-change: transform;
+}
+
+.app-header-wrapper.header-hidden {
+	transform: translateY(-100%);
+}
+
+.aura-info-field-stack {
+	flex-grow: 1;
+}
+
+.tag-button {
+	display: contents;
+}
+
+.tag-link {
+	display: contents;
+	color: var(--orb-color-text-on-brand);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+
+
+.truncated {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bg-blue {
+	background-color: deepskyblue;
+}
+
+.region-tag-link {
+	display: contents;
+	padding: 0;
+	height: fit-content;
+	width: 100%;
+	font-size: 0.70em;
+	text-transform: uppercase;
+	text-wrap: nowrap;
+	color: var(--orb-color-text-on-brand);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.region-tag {
+	height: fit-content !important;
+	font-size: 0.70em !important;
+	color: var(--orb-color-text-on-brand);
+}
+
+.region-tag-text {
+	font-size: 0.70em !important;
+}
+
+.server-status-summary-area-chart {
+	border: 1px solid var(--orb-color-border-default-hover);
+	border-radius: 5px;
+	overflow: hidden;
+}
+
+.aura-info-field-input {
+	background: none;
+	border: none;
+	color: var(--orb-color-text-primary);
+	outline: none;
+	box-shadow: none;
+}
+
+.aura-info-field-copy-button {
+	background: none;
+	border: none;
+	color: var(--orb-color-text-primary);
+	cursor: pointer;
+}
+
+body, main {
+	background-color: var(--orb-color-surface-canvas) ;
+}
+
+/* Light mode background overrides */
+[data-orb-theme-scope="orb-root"] {
+	--orb-color-surface-canvas: #ffffff;   /* Main content canvas (Bg1) */
+	--orb-color-surface-subtle: #f5f6f8;   /* Outer shell ground / sidebar (Bg3) */
+	--orb-color-surface-overlay: #ffffff;  /* Popovers, menus, dialogs */
+	background-color: white;
+	body, main {
+		background-color: white;
+	}
+}
+
+/* Dark mode background overrides */
+[data-orb-theme-scope="orb-root"][data-orb-theme-mode="dark"],
+.dark [data-orb-theme-scope="orb-root"] {
+	--orb-color-surface-canvas: #121417;   /* Main content canvas in dark mode */
+	--orb-color-surface-subtle: #0b0c0e;   /* Outer shell ground in dark mode */
+	--orb-color-surface-overlay: #1a1d21;  /* Popovers, menus, dialogs in dark mode */
+	background-color: black;
+	body, main {
+		background-color: black;
+	}
+}
+
 /* Ensure OrbitalThemeProvider's wrapper div stretches full viewport height */
 body > div,
 [data-orbital-theme] {
