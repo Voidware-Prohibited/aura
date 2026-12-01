@@ -2,7 +2,10 @@ use leptos::prelude::*;
 use orbital::components::{ActionMenuButton, ActionMenuItems, Badge, BadgeAppearance, BadgeColor, Button, ButtonAppearance, ButtonSize, Caption1, Caption1Strong, Caption2, Divider, Flex, FlexAlign, FlexGap, FlexJustify, Icon, Image, ImageConfig, ImageShape, List, ListItem, Material, MaterialElevation, MaterialVariant, MenuItem, PresenceBadge, PresenceStatus, Stack, StackConfig, Tag, TagGroup, TagSize, Text, TextTag, Tooltip};
 use orbital_charts::{AreaChart, SeriesDef, AxisDef, GridConfig, LegendConfig, TooltipConfig, PlotInset, SeriesLabelConfig};
 use orbital_primitives::PresenceBadgeSize;
+use crate::components::icon_list_entry::IconListEntry;
 use crate::components::language_switcher_small::{LanguageSwitcherSmall, LanguageSwitcherSmallProps};
+use crate::components::region_tag::RegionTag;
+use crate::components::server_tag::ServerTag;
 use crate::components::status_backend::StatusBackend;
 
 #[component]
@@ -86,7 +89,7 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
         <div class="server-status-summary-widget" style="flex: 1 0 400px; height: 600px; max-width: 400px;">
             <Material variant=MaterialVariant::Solid elevation=MaterialElevation::Raised>
                 // CONTAINER
-                <div style="margin: 8px;" class="server-status-summary-container">
+                <div style="margin: 8px; overflow: hidden;" class="server-status-summary-container">
                     // HEADER
                     <div style="display:flex; height: fit-content;" class="server-status-summary-header">
                         <div style="height: fit-content; flex-grow: 1;" class="server-status-summary-header-left-slot">
@@ -97,13 +100,7 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                             </h2>
                         </div>
                         <div style="display: flex;" class="server-status-summary-header-right-slot">
-                            <a href="servers/region/na-west" class="region-tag-link">
-                                <Tooltip content="North America West">
-                                    <Tag class="region-tag bg-blue">
-                                        <span class="region-tag">"na-west"</span>
-                                    </Tag>
-                                </Tooltip>
-                            </a>
+                            <RegionTag region_tag="na-west" region_name="region-name-na-west"/>
                         </div>
                     </div>
 
@@ -119,6 +116,7 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                     />
                     <div data-testid="tag-group-preview" style="margin-top: 8px; margin-bottom: 4px;">
                         <TagGroup size=Signal::from(TagSize::Small)>
+                            <ServerTag server_tag="Chrome-Ronin" />
                             <a href="/servers/tag/Chrome-Ronin/" class="tag-link"><Tag>"Chrome Ronin"</Tag></a>
                             <Tag><a href="/servers/tag/Requiem/" class="tag-link">"Requiem"</a></Tag>
                             <Tag><a href="/servers/tag/Immersive/" class="tag-link">"Immersive"</a></Tag>
@@ -136,7 +134,9 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                                     <div style="align-items: center; border-right: 0.5px solid var(--orb-color-border-default-hover);">
                                         <div style="align-items: center; display: flex; margin: 2px 8px">
                                             <div style="display: inline-flex; margin-right: 4px;">
-                                                <Icon icon=icondata::BiGlobeRegular on_click=Callback::new(|_| {}) width="14px" height="14px" />
+                                                <Tooltip content="Address">
+                                                    <Icon icon=icondata::BiGlobeRegular on_click=Callback::new(|_| {}) width="14px" height="14px" />
+                                                </Tooltip>
                                             </div>
                                             <div style="display: inline;">
                                                 <Text tag=TextTag::Span>Address</Text>
@@ -146,12 +146,14 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                                     <div style="margin: 2px 8px; flex-grow: 1;">
                                         <input type="text" class="aura-info-field-input" readonly value="123.456.789:1234" />
                                     </div>
-                                    <div style="display: inline-flex; align-items: center; margin: 2px 8px; border-left: 0.5px solid var(--orb-color-border-default-hover);">
-                                        <Tooltip content="Copy to clipboard">
-                                            <button class="aura-info-field-copy-button">
-                                                <Icon icon=icondata::BsCopy on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                            </button>
-                                        </Tooltip>
+                                    <div style="border-left: 0.5px solid var(--orb-color-border-default-hover);">
+                                        <div style="display: flex; align-items: center; margin: 2px 8px; ">
+                                            <Tooltip content="Copy to clipboard">
+                                                <button class="aura-info-field-copy-button">
+                                                    <Icon icon=icondata::BsCopy on_click=Callback::new(|_| {}) width="12px" height="12px" />
+                                                </button>
+                                            </Tooltip>
+                                        </div>
                                     </div>
                                 </div>
                             </Stack>
@@ -159,13 +161,15 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                         <ListItem>
                             <div style="display: inline-flex; flex-grow: 1">
                                 <div style="flex-grow: 1; width: 80%">
-                                    <div style="display: inline; vertical-align: sub; margin-right: 4px">
+                                    <div style="display: inline; height: 14px; width: 14px; vertical-align: sub; margin-right: 4px">
                                         <Tooltip content="Game Name">
                                             <Icon icon=icondata::BiWindowAltRegular on_click=Callback::new(|_| {}) width="14px" height="14px" />
                                         </Tooltip>
                                     </div>
                                     <div style="display: inline-flex; width: 260px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
-                                        <Text class="truncated" tag=TextTag::Span>CHROME RONIN (International)[ESRB/PEGI](Localized)</Text>
+                                        <Tooltip content="CHROME RONIN (International)[ESRB/PEGI](Localized)">
+                                            <Text class="truncated" truncate=true tag=TextTag::Span>CHROME RONIN (International)[ESRB/PEGI](Localized)</Text>
+                                        </Tooltip>
                                     </div>
                                 </div>
                                 <div style="display: inline-flex; flex-grow: 1; width: 20%">
@@ -175,7 +179,9 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                                         </Tooltip>
                                     </div>
                                     <div style="display: inline-flex; flex-grow: 1; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
-                                        <Text class="truncated" tag=TextTag::Span>v0.0.01 pre-alpha [experimental]</Text>
+                                        <Tooltip content="v0.0.01 pre-alpha [experimental]">
+                                            <Text class="truncated" tag=TextTag::Span>v0.0.01 pre-alpha [experimental]</Text>
+                                        </Tooltip>
                                     </div>
                                 </div>
                             </div>
@@ -195,20 +201,38 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                     </List>
                     <ListItem>
                             <Stack config=StackConfig::horizontal(FlexGap::Medium)>
-                                <Text tag=TextTag::Span>Host</Text>
-                                <Icon icon=icondata::FaDebianBrands on_click=Callback::new(|_| {}) width="13px" height="13px" />
-                                <Text tag=TextTag::Span>AWS Linux Server node #1234 (US/Pacific)</Text>
                                 <Text tag=TextTag::Span>Platform(s)</Text>
-                                <Icon icon=icondata::AiDesktopOutlined on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                <Icon icon=icondata::BsPlaystation on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                <Icon icon=icondata::BsXbox on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                <Icon icon=icondata::BsNintendoSwitch on_click=Callback::new(|_| {}) width="12px" height="12px" />
+                                <div style="display: inline;">
+                                    <Icon icon=icondata::AiDesktopOutlined on_click=Callback::new(|_| {}) width="14px" height="14px" />
+                                    <Icon icon=icondata::BsPlaystation on_click=Callback::new(|_| {}) width="12px" height="12px" />
+                                    <Icon icon=icondata::BsXbox on_click=Callback::new(|_| {}) width="12px" height="12px" />
+                                    <Icon icon=icondata::BsNintendoSwitch on_click=Callback::new(|_| {}) width="12px" height="12px" />
+                                </div>
+                            </Stack>
+                    </ListItem>
+                    <ListItem>
+                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                <div style="display: inline;">
+                                    <Text tag=TextTag::Span>Host</Text>
+                                    <Icon icon=icondata::FaDebianBrands on_click=Callback::new(|_| {}) width="13px" height="13px" />
+                                    <Text tag=TextTag::Span>AWS Linux Server node #1234 (US/Pacific)</Text>
+                                </div>
+                                <div style="display: inline;">
+                                    <Text tag=TextTag::Span>Cluster</Text>
+                                    <Text tag=TextTag::Span>AWS Linux Server node #1234 (US/Pacific)</Text>
+                                </div>
                             </Stack>
                     </ListItem>
                     <ListItem>
                             <Stack config=StackConfig::horizontal(FlexGap::Medium)>
                                 <Icon icon=icondata::AiClockCircleOutlined on_click=Callback::new(|_| {}) />
                                 <Text tag=TextTag::Span>00:00:00 Jan 01 0000 (000 Days Ago)</Text>
+                            </Stack>
+                    </ListItem>
+                    <ListItem>
+                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                <IconListEntry label="game-name" icon=icondata::BiWindowAltRegular content="CHROME RONIN (International)[ESRB/PEGI](Localized)" show_tooltip=true truncate=true width=260usize />
+                                <IconListEntry label="game-name" icon=icondata::BiPackageRegular content="v0.0.01 pre-alpha [experimental]" show_tooltip=true truncate=true width=50usize />
                             </Stack>
                     </ListItem>
                     <div style="float: right">

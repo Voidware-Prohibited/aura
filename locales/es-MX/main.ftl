@@ -1,4 +1,5 @@
 window-title = AURA
+game-name = Nombre del Juego
 dashboard-title = Panel de Control
 backend-status-title = Conexión con API Backend
 status-connected = Conectado
@@ -44,3 +45,8 @@ config-save-btn = Save Configuration
 config-saving-btn = Saving...
 config-saved-msg = Configuration saved successfully.
 config-unauthorized = You must be logged in as a member to view this page.
+
+ui-button-copy-tooltip = Copiado al clipboard
+ui-button-copy-tooltip-post = Copiado
+
+region-name-na-west = North America West 01

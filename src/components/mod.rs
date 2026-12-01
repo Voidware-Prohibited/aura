@@ -15,3 +15,6 @@ pub mod section_navs;
 pub mod gameserver_shell;
 pub mod language_switcher_small;
 pub mod server_status_summary_widget;
+pub mod region_tag;
+pub mod server_tag;
+pub mod icon_list_entry;

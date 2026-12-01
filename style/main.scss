@@ -99,6 +99,11 @@ body {
 	cursor: pointer;
 }
 
+.server-tag-link {
+	color: var(--orb-color-text-on-brand);
+	text-decoration: none;
+}
+
 .region-tag {
 	height: fit-content !important;
 	font-size: 0.70em !important;
