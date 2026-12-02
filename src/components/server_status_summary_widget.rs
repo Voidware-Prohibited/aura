@@ -1,12 +1,15 @@
 use leptos::prelude::*;
-use orbital::components::{ActionMenuButton, ActionMenuItems, Badge, BadgeAppearance, BadgeColor, Button, ButtonAppearance, ButtonSize, Caption1, Caption1Strong, Caption2, Divider, Flex, FlexAlign, FlexGap, FlexJustify, Icon, Image, ImageConfig, ImageShape, List, ListItem, Material, MaterialElevation, MaterialVariant, MenuItem, PresenceBadge, PresenceStatus, Stack, StackConfig, Tag, TagGroup, TagSize, Text, TextTag, Tooltip};
+use orbital::components::{ActionMenuButton, ActionMenuItems, Badge, BadgeAppearance, BadgeColor, Button, ButtonAppearance, ButtonSize, Caption1, Caption1Strong, Caption2, Divider, Flex, FlexAlign, FlexGap, FlexJustify, Icon, Image, ImageConfig, ImageShape, List, ListItem, Material, MaterialElevation, MaterialVariant, MenuItem, MessageBar, MessageBarBody, MessageBarIntent, PresenceBadge, PresenceStatus, Space, Stack, StackConfig, Tag, TagGroup, TagSize, Text, TextTag, Tooltip};
 use orbital_charts::{AreaChart, SeriesDef, AxisDef, GridConfig, LegendConfig, TooltipConfig, PlotInset, SeriesLabelConfig};
 use orbital_primitives::PresenceBadgeSize;
+use crate::components::cluster_tag::ClusterTag;
 use crate::components::icon_list_entry::IconListEntry;
 use crate::components::language_switcher_small::{LanguageSwitcherSmall, LanguageSwitcherSmallProps};
 use crate::components::region_tag::RegionTag;
 use crate::components::server_tag::ServerTag;
 use crate::components::status_backend::StatusBackend;
+use crate::components::status_summary_platform_icons::StatusSummaryPlatformIcons;
+use crate::components::status_summary_service_icons::StatusSummaryServiceIcons;
 
 #[component]
 pub fn ServerStatusSummaryWidget() -> impl IntoView {
@@ -104,20 +107,48 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                         </div>
                     </div>
 
-                    <AreaChart
-                        series=series
-                        x_axis=x_axis
-                        y_axis=y_axis
-                        grid=grid
-                        width=380.0
-                        height=140.0
-                        margin=margin
-                        class="server-status-summary-area-chart"
-                    />
-                    <div data-testid="tag-group-preview" style="margin-top: 8px; margin-bottom: 4px;">
+                    <MessageBar intent=MessageBarIntent::Warning class="server-status-summary-message-bar"><MessageBarBody>"Unreachable: error sending request"</MessageBarBody></MessageBar>
+
+                    <div class="server-status-summary-area-chart">
+                        <AreaChart
+                            series=series
+                            x_axis=x_axis
+                            y_axis=y_axis
+                            grid=grid
+                            width=380.0
+                            height=140.0
+                            margin=margin
+                            tooltip=TooltipConfig::default()
+                        />
+
+                        <div style="display:inline-flex; margin-bottom: 4px; min-height: 20px">
+                            <div style="display:flex; justify-content: center; align-items: center; width: 20px">
+                                <div style="height: 7px; width: 7px; background-color: red">
+                                </div>
+                            </div>
+                            <div style="display:inline-flex; justify-content: center; align-items: center">
+                                <span class="aura-chart-legend-caption">CPU</span>
+                            </div>
+                            <div style="display:flex; justify-content: center; align-items: center; width: 20px">
+                                <div style="height: 7px; width: 7px; background-color: green">
+                                </div>
+                            </div>
+                            <div style="display:inline-flex; justify-content: center; align-items: center">
+                                <span class="aura-chart-legend-caption">GPU</span>
+                            </div>
+                            <div style="display:flex; justify-content: center; align-items: center; width: 20px">
+                                <div style="height: 7px; width: 7px; background-color: blue">
+                                </div>
+                            </div>
+                            <div style="display:inline-flex; justify-content: center; align-items: center">
+                                <span class="aura-chart-legend-caption">Memory</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div data-testid="tag-group-preview" style="margin: 8px 10px 4px 10px; overflow: hidden">
                         <TagGroup size=Signal::from(TagSize::Small)>
                             <ServerTag server_tag="Chrome-Ronin" />
-                            <a href="/servers/tag/Chrome-Ronin/" class="tag-link"><Tag>"Chrome Ronin"</Tag></a>
                             <Tag><a href="/servers/tag/Requiem/" class="tag-link">"Requiem"</a></Tag>
                             <Tag><a href="/servers/tag/Immersive/" class="tag-link">"Immersive"</a></Tag>
                             <Tag><a href="/servers/tag/Hardcore/" class="tag-link">"Hardcore"</a></Tag>
@@ -159,83 +190,47 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                             </Stack>
                         </ListItem>
                         <ListItem>
-                            <div style="display: inline-flex; flex-grow: 1">
-                                <div style="flex-grow: 1; width: 80%">
-                                    <div style="display: inline; height: 14px; width: 14px; vertical-align: sub; margin-right: 4px">
-                                        <Tooltip content="Game Name">
-                                            <Icon icon=icondata::BiWindowAltRegular on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                        </Tooltip>
-                                    </div>
-                                    <div style="display: inline-flex; width: 260px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
-                                        <Tooltip content="CHROME RONIN (International)[ESRB/PEGI](Localized)">
-                                            <Text class="truncated" truncate=true tag=TextTag::Span>CHROME RONIN (International)[ESRB/PEGI](Localized)</Text>
-                                        </Tooltip>
-                                    </div>
-                                </div>
-                                <div style="display: inline-flex; flex-grow: 1; width: 20%">
-                                    <div style="display: inline; margin-right: 4px">
-                                        <Tooltip content="Release version">
-                                            <Icon icon=icondata::BiPackageRegular on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                        </Tooltip>
-                                    </div>
-                                    <div style="display: inline-flex; flex-grow: 1; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
-                                        <Tooltip content="v0.0.01 pre-alpha [experimental]">
-                                            <Text class="truncated" tag=TextTag::Span>v0.0.01 pre-alpha [experimental]</Text>
-                                        </Tooltip>
-                                    </div>
-                                </div>
-                            </div>
+                                <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                    <IconListEntry label="game-name" icon=icondata::BiWindowAltRegular content="CHROME RONIN (International)[ESRB/PEGI](Localized)" show_tooltip=true truncate=true width=260usize />
+                                    <IconListEntry label="game-name" icon=icondata::BiPackageRegular content="v0.0.01 pre-alpha [experimental]" show_tooltip=true truncate=true width=50usize />
+                                </Stack>
                         </ListItem>
                         <ListItem>
-                            <div style="display: inline-flex; flex-grow: 1">
-                                <div style="flex-grow: 1">
-                                    <Icon icon=icondata::CgGames on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                    <Text tag=TextTag::Span>Super Awesome Game Mode Name 2: Electric Booglaoo</Text>
-                                </div>
-                                <div>
-                                    <Icon icon=icondata::AiUserOutlined on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                    <Text tag=TextTag::Span>50/100</Text>
-                                </div>
-                            </div>
+                                <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                    <IconListEntry label="game-name" icon=icondata::CgGames content="Super Awesome Game Mode Name 2: Electric Booglaoo" show_tooltip=true truncate=true width=260usize />
+                                    <IconListEntry label="game-name" icon=icondata::AiUserOutlined content="50/100" show_tooltip=true truncate=false width=50usize />
+                                </Stack>
+                        </ListItem>
+                        <ListItem>
+                                <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                    <IconListEntry label="game-name" icon=icondata::CgSandClock content="00:00:00 Jan 01 0000 (000 Days Ago)" show_tooltip=true truncate=false width=260usize />
+                                    <IconListEntry label="game-name" icon=icondata::BiStopwatchRegular content="Locked" show_tooltip=true truncate=false width=50usize />
+                                </Stack>
+                        </ListItem>
+                        <ListItem>
+                                <Stack config=StackConfig::horizontal(FlexGap::Medium)>
+                                    <IconListEntry label="game-name" icon=icondata::FaDebianBrands content="us123a.uwu.cloudservernode.us1.com/24shjlsjlf/vkv390f/" content_class="subdued" show_tooltip=true truncate=false width=240usize />
+                                    <div style="display: inline-flex;">
+                                        <div style="display: inline; height: 14px; width: 14px; margin-right: 4px">
+                                            <Tooltip content="Cluster">
+                                                <Icon icon=icondata::AiClusterOutlined width="14px" height="14px" />
+                                            </Tooltip>
+                                        </div>
+                                        <div style="display: inline-flex; width: 60px; height: 20px; white-space: nowrap;">
+                                            <ClusterTag tag="Jupiter" />
+                                        </div>
+                                    </div>
+                                </Stack>
+                        </ListItem>
+                        <ListItem>
+                            <Space class="w-full">
+                                <StatusSummaryPlatformIcons />
+                                <StatusSummaryServiceIcons />
+                            </Space>
                         </ListItem>
                     </List>
-                    <ListItem>
-                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
-                                <Text tag=TextTag::Span>Platform(s)</Text>
-                                <div style="display: inline;">
-                                    <Icon icon=icondata::AiDesktopOutlined on_click=Callback::new(|_| {}) width="14px" height="14px" />
-                                    <Icon icon=icondata::BsPlaystation on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                    <Icon icon=icondata::BsXbox on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                    <Icon icon=icondata::BsNintendoSwitch on_click=Callback::new(|_| {}) width="12px" height="12px" />
-                                </div>
-                            </Stack>
-                    </ListItem>
-                    <ListItem>
-                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
-                                <div style="display: inline;">
-                                    <Text tag=TextTag::Span>Host</Text>
-                                    <Icon icon=icondata::FaDebianBrands on_click=Callback::new(|_| {}) width="13px" height="13px" />
-                                    <Text tag=TextTag::Span>AWS Linux Server node #1234 (US/Pacific)</Text>
-                                </div>
-                                <div style="display: inline;">
-                                    <Text tag=TextTag::Span>Cluster</Text>
-                                    <Text tag=TextTag::Span>AWS Linux Server node #1234 (US/Pacific)</Text>
-                                </div>
-                            </Stack>
-                    </ListItem>
-                    <ListItem>
-                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
-                                <Icon icon=icondata::AiClockCircleOutlined on_click=Callback::new(|_| {}) />
-                                <Text tag=TextTag::Span>00:00:00 Jan 01 0000 (000 Days Ago)</Text>
-                            </Stack>
-                    </ListItem>
-                    <ListItem>
-                            <Stack config=StackConfig::horizontal(FlexGap::Medium)>
-                                <IconListEntry label="game-name" icon=icondata::BiWindowAltRegular content="CHROME RONIN (International)[ESRB/PEGI](Localized)" show_tooltip=true truncate=true width=260usize />
-                                <IconListEntry label="game-name" icon=icondata::BiPackageRegular content="v0.0.01 pre-alpha [experimental]" show_tooltip=true truncate=true width=50usize />
-                            </Stack>
-                    </ListItem>
-                    <div style="float: right">
+
+                    <div style="display: flex; float: right" class="server-status-summary-admin-row">
                         <Button icon=icondata::BsGear size=ButtonSize::Small appearance=ButtonAppearance::Subtle />
                         <Button icon=icondata::AiCodeOutlined size=ButtonSize::Small appearance=ButtonAppearance::Subtle />
                         <ActionMenuButton appearance=ButtonAppearance::Primary icon=icondata::BiResetRegular size=ButtonSize::Small>
@@ -246,7 +241,7 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                         </ActionMenuButton>
                     </div>
 
-                    <StatusBackend />
+                    // <StatusBackend />
                 </div>
             </Material>
         </div>

@@ -15,6 +15,7 @@ pub fn AppFooter(
                     align=FlexAlign::Center
                     gap=FlexGap::Medium
                 >
+                    <Caption1>"Powered by Aspira. Aura Frontend, Anima Backend"</Caption1>
                     <Caption1>"© 2026 Aspira. All rights reserved."</Caption1>
 
                     <div class="orb-app-footer-links">

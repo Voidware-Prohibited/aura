@@ -23,6 +23,7 @@ Cargo.toml.tmp
 
 .idea
 .sass-cache
+.sass-cache/*
 
 # Local SQLite databases and WAL/SHM journal files
 dev_store.db

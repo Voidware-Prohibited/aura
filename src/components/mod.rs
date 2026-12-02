@@ -18,3 +18,8 @@ pub mod server_status_summary_widget;
 pub mod region_tag;
 pub mod server_tag;
 pub mod icon_list_entry;
+pub mod fluent_key_picker;
+pub mod scrollable_tag_group;
+pub mod cluster_tag;
+pub mod status_summary_platform_icons;
+pub mod status_summary_service_icons;

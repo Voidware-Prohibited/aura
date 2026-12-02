@@ -12,7 +12,7 @@ pub fn ServerTag(
     let href = format!("/servers/tag/{server_tag}/");
     view! {
         <a href=href class="server-tag-link">
-            <Tag class="bg-blue">
+            <Tag>
                 <span>{display_tag}</span>
             </Tag>
         </a>

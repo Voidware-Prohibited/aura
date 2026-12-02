@@ -40,6 +40,28 @@ body {
 	margin-bottom: 0.5rem;
 }
 
+.w-full {
+	width: 100%;
+}
+
+.subdued {
+	color: #5d6265;
+	font-weight: 400;
+	font-size: 85%;
+}
+
+.server-status-summary-admin-row {
+	margin: 16px 8px 8px 8px;
+}
+
+.server-status-summary-message-bar {
+	margin: 4px 0 8px 0;
+}
+
+.server-status-summary-list {
+	margin: 0 8px;
+}
+
 .server-status-summary-list .orbital-list__item {
 	min-height: 32px;
 	padding-left: var(--orb-space-block-snudge);
@@ -75,15 +97,54 @@ body {
 	cursor: pointer;
 }
 
-
+.v-align-middle {
+	vertical-align: middle;
+}
 
 .truncated {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
+.online{
+	color: #83ff00;
+}
+
+.warning{
+	color: #f1c500;
+}
+
+.error{
+	color: #bd0000;
+}
+
+.offline{
+	color: #838181;
+}
+
+.pc-chrome{
+	color: #c7d5e0;
+}
+
+.playstation-blue{
+	color: #0070CC;
+}
+
+.xbox-green{
+	color: #77bb44;
+}
+
+.nintendo-red{
+	color: #E60012;
+}
+
 .bg-blue {
 	background-color: deepskyblue;
+}
+
+.aura-chart-legend-caption {
+	margin: 0 8px;
+	font-size: 12px;
 }
 
 .region-tag-link {
@@ -115,9 +176,38 @@ body {
 }
 
 .server-status-summary-area-chart {
-	border: 1px solid var(--orb-color-border-default-hover);
+	// border: 1px solid var(--orb-color-border-default-hover);
+	margin: 0 8px;
 	border-radius: 5px;
 	overflow: hidden;
+}
+
+.cluster-tag-link {
+	display: contents;
+	padding: 0;
+	height: fit-content;
+	// font-size: 0.6em;
+	color: var(--orb-color-text-on-brand);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.cluster-tag {
+	height: fit-content !important;
+	padding: 0 4px !important;
+	color: var(--orb-color-text-on-brand);
+}
+
+.cluster-tag span {
+	padding: 0 !important;
+	line-height: .9em;
+}
+
+.cluster-span {
+	height: fit-content !important;
+	font-size: 0.875em !important;
+	padding: 0 4px !important;
+	color: var(--orb-color-text-on-brand);
 }
 
 .aura-info-field-input {
@@ -320,3 +410,33 @@ header,
 	}
 }
 
+/* Scrollable Tag Group */
+.scrollable-tag-bar {
+	width: 100%;
+	min-width: 0;
+}
+
+.scrollable-tag-viewport {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none; /* Firefox */
+	-ms-overflow-style: none; /* Edge/IE */
+}
+
+.scrollable-tag-viewport::-webkit-scrollbar {
+	display: none; /* Chrome/Safari */
+}
+
+.scrollable-tag-group {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+
+.scrollable-tag-group > * {
+	flex: 0 0 auto;
+}
