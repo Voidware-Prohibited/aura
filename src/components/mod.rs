@@ -23,3 +23,6 @@ pub mod scrollable_tag_group;
 pub mod cluster_tag;
 pub mod status_summary_platform_icons;
 pub mod status_summary_service_icons;
+pub mod aspira_overview_issues_summary;
+pub mod status_list_entry;
+pub mod site_configuration_overview_environment;

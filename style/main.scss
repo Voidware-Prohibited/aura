@@ -82,8 +82,16 @@ body {
 	transform: translateY(-100%);
 }
 
+.orbital-material--elev-flat.orbital-material--outline-end {
+	border-inline-end: none !important;
+}
+
 .aura-info-field-stack {
 	flex-grow: 1;
+}
+
+.tag-compact {
+	height: fit-content;
 }
 
 .tag-button {
@@ -120,6 +128,22 @@ body {
 
 .offline{
 	color: #838181;
+}
+
+.debian-red{
+	color: #d70a53;
+}
+
+.ubuntu-orange{
+	color: #E95420;
+}
+
+.windows-blue{
+	color: #08a1f7;
+}
+
+.mint-green{
+	color: #8FA876 ;
 }
 
 .pc-chrome{
@@ -439,4 +463,63 @@ header,
 
 .scrollable-tag-group > * {
 	flex: 0 0 auto;
+}
+
+/* Site Configuration Issues Summary Widget */
+
+.aspira-overview-issues-summary-widget {
+
+	.aspira-overview-issues-summary-widget-rating {
+		span {
+			font-size: 56px;
+			font-weight: 600;
+		}
+	}
+	.overview-issues-list {
+		margin: 0;
+		.overview-issue {
+			font-size: 11px;
+			font-weight: 300;
+		}
+	}
+
+}
+
+.message-bar-info-update {
+	background-color: #d6e3f3;
+	.orbital-message-bar__icon {
+		svg {
+			color: #1e82ae;
+		}
+	}
+	.orbital-message-bar-actions {
+		margin: 0;
+	}
+	.orbital-button  {
+		padding: 2px;
+	}
+}
+
+/* Status List Entry Component */
+.status-list-entry {
+	display: inline-flex;
+	.status-list-entry-orb {
+		display: inline-flex;
+		height: 9px;
+		width: 9px;
+		border-radius: 50%;
+		background-color: #83ff00;
+		margin-right: 8px;
+	}
+	.status-list-entry-orb-text-container {
+		display: inline-flex;
+		flex-grow: 1;
+	}
+}
+
+/* site-configuration-overview-environment */
+
+.site-configuration-overview-environment {
+
+
 }

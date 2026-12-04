@@ -1,13 +1,13 @@
 //! Boot Axum + Leptos for the authenticated-dashboard host.
 
-use migration::Migrator;
-use sea_orm_migration::MigratorTrait;
 use authenticated_dashboard::{shell, App};
+use axum::routing::get;
 use axum::Router;
-use axum::{routing::get};
 use leptos::config::get_configuration;
 use leptos::context::provide_context;
 use leptos_axum::{generate_route_list, LeptosRoutes};
+use migration::Migrator;
+use sea_orm_migration::MigratorTrait;
 use tower_http::services::ServeDir;
 
 #[cfg(feature = "ssr")]
@@ -22,8 +22,16 @@ async fn orbital_baseline_css() -> impl axum::response::IntoResponse {
     )
 }
 
-#[tokio::main]
-async fn main() {
+fn main() {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(8 * 1024 * 1024) // Increase worker stack from 2 MB to 8 MB
+        .build()
+        .expect("Failed to build Tokio runtime")
+        .block_on(async_main());
+}
+
+async fn async_main() {
     let _ = dotenvy::dotenv();
 
     use orbital_theme::{
@@ -31,7 +39,6 @@ async fn main() {
     };
     use tower_http::services::ServeFile;
     simple_logger::init_with_level(log::Level::Info).expect("logger");
-    // any_spawner::Executor::init_futures_executor().expect("futures executor");
     any_spawner::Executor::init_tokio().expect("tokio executor");
 
     // Ensure public/ exists and write the CSS file on server startup
@@ -63,12 +70,7 @@ async fn main() {
     let pkg_dir = site_root.join(leptos_options.site_pkg_dir.as_ref());
     let fonts_dir = site_root.join("fonts");
 
-    let leptos_options_for_routes = leptos_options.clone();
-    let leptos_options_state = leptos_options.clone();
     let main_css_path = format!("{}/pkg/authenticated-dashboard.css", leptos_options.site_root);
-
-    let db_routes = db.clone();
-    let db_api = db.clone();
     let db_fallback = db.clone();
 
     let app = Router::new()

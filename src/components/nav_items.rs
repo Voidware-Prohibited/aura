@@ -4,15 +4,27 @@ pub fn build_nav_items() -> Vec<MenuNode> {
     vec![
         // Visible to everyone (even when logged out)
         MenuNode {
-            label_key: "nav-home",
-            href: Some("/"),
+            label_key: "nav-status",
+            href: Some("/status/"),
+            min_role: UserRole::Public,
+            children: vec![],
+        },
+        MenuNode {
+            label_key: "nav-blog",
+            href: Some("/blog/"),
             min_role: UserRole::Public,
             children: vec![],
         },
         // Visible only to signed-in users (Member and above)
         MenuNode {
-            label_key: "nav-dashboard",
-            href: Some("/dashboard"),
+            label_key: "nav-live",
+            href: Some("/live/"),
+            min_role: UserRole::Member,
+            children: vec![],
+        },
+        MenuNode {
+            label_key: "nav-servers",
+            href: Some("/servers/"),
             min_role: UserRole::Member,
             children: vec![],
         },
@@ -24,19 +36,19 @@ pub fn build_nav_items() -> Vec<MenuNode> {
             children: vec![
                 MenuNode {
                     label_key: "nav-game-servers",
-                    href: Some("/servers"),
+                    href: Some("/servers/"),
                     min_role: UserRole::Member,
                     children: vec![],
                 },
                 MenuNode {
                     label_key: "nav-site-config",
-                    href: Some("/config"),
+                    href: Some("/config/"),
                     min_role: UserRole::Member,
                     children: vec![],
                 },
                 MenuNode {
                     label_key: "servers",
-                    href: Some("/servers"),
+                    href: Some("/servers/"),
                     min_role: UserRole::Member,
                     children: vec![],
                 },

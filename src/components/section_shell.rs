@@ -15,11 +15,9 @@ pub fn SectionSubShell(
                     {sidebar.run()}
                 </div>
             </Material>
-            <Material variant=MaterialVariant::Solid elevation=MaterialElevation::Resting>
-                <div style="padding: 16px;">
-                   <Outlet />
-                </div>
-            </Material>
-         </div>
+            <div>
+                <Outlet />
+            </div>
+        </div>
     }
 }

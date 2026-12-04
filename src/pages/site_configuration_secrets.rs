@@ -6,9 +6,10 @@ use leptos::prelude::*;
 use leptos_fluent::tr;
 use orbital::{AuthContext, AuthSession};
 use orbital::components::{Button, ButtonAppearance, Field, Image, ImageConfig, ImageShape, Input, InputAppearance, InputBind, InputRule, Select};
+use crate::app::use_page_title;
 
 #[component]
-pub fn SiteConfigPage() -> impl IntoView {
+pub fn SiteConfigurationSecrets() -> impl IntoView {
     let auth = expect_context::<AuthContext>();
     let session = auth.session();
 
@@ -61,6 +62,13 @@ pub fn SiteConfigPage() -> impl IntoView {
     let general_site_name_value = RwSignal::new(String::new());
     let theme_default_mode_value = RwSignal::new(String::new());
 
+    use_page_title(tr!("status-title"));
+
+    // Optional: Re-update on client if language changes
+    Effect::new(move |_| {
+        use_page_title(tr!("nav-site-configuration"));
+    });
+
     view! {
         <div class="orbital-container max-w-3xl mx-auto p-6 space-y-8">
             <h2 class="orbital-heading text-2xl font-bold" style="margin-top: 0;">{move || tr!("config-general-heading")}</h2>
@@ -86,36 +94,47 @@ pub fn SiteConfigPage() -> impl IntoView {
                                         on:input=move |ev| site_name.set(event_target_value(&ev)) />
                                     </Field>
                                 </div>
+                                <div class="flex flex-col gap-1">
+                                    <Field label="Visibility">
+                                        <Select>
+                                            <option value="public">"Public"</option>
+                                            <option value="private">"Private"</option>
+                                            <option value="unlisted">"Unlisted"</option>
+                                        </Select>
+                                    </Field>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <Field label="Maturity">
+                                        <Select>
+                                            <option value="public">"ESRB E"</option>
+                                            <option value="private">"ESRB E10"</option>
+                                            <option value="unlisted">"ESRB T"</option>
+                                        </Select>
+                                    </Field>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <Field label="Phase">
+                                        <Select>
+                                            <option value="release">"Release"</option>
+                                            <option value="beta">"Beta"</option>
+                                            <option value="alpha">"Alpha"</option>
+                                            <option value="development">"Development"</option>
+                                            <option value="experimental">"Experimental"</option>
+                                        </Select>
+                                    </Field>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <Field label="Copyright Owner">
+                                        <Input bind=value appearance=InputAppearance::with_placeholder("VOIDWARE Prohibited")/>
+                                    </Field>
+                                </div>
                                 <div style="float: right">
                                     <Button appearance=ButtonAppearance::Primary>
                                         "Save"
                                     </Button>
                                 </div>
                             </section>
-
-                            // THEME SECTION
-                            <section class="orbital-card p-6 space-y-4">
-                                <h3 class="text-lg font-semibold border-b pb-2">
-                                    {move || tr!("config-theme-heading")}
-                                </h3>
-                                <div data-testid="image-rounded">
-                                    <Image config=ImageConfig::framed(
-                                        "https://picsum.photos/80",
-                                        "Rounded thumbnail",
-                                        "80px",
-                                        "80px",
-                                    ).with_shape(ImageShape::Rounded) />
-                                </div>
-                                <Button appearance=ButtonAppearance::Primary>
-                                    "Save"
-                                </Button>
-                                <Field label="Default Mode">
-                                        <Select bind=theme_default_mode_value>
-                                            <option value="light">"Light Mode"</option>
-                                            <option value="dark">"Dark Mode"</option>
-                                        </Select>
-                                </Field>
-                            </section>
+                        
 
                             // SECRETS SECTION
                             <section class="orbital-card p-6 space-y-4">

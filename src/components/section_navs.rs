@@ -1,7 +1,8 @@
+use std::collections::HashSet;
 use leptos::prelude::*;
 use leptos_fluent::tr;
 use leptos_router::hooks::{use_location, use_navigate};
-use orbital::components::Icon;
+use orbital::components::{Button, ButtonAppearance, Icon, Navigation, NavigationBody, NavigationCategory, NavigationCategoryHeader, NavigationConfig, NavigationDensity, NavigationFooter, NavigationHeader, NavigationItem, NavigationItemConfig, NavigationSubItem, NavigationSubItemGroup, Text, TextWeight};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavLinkSpec {
@@ -13,6 +14,7 @@ pub struct NavLinkSpec {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavSectionSpec {
     pub heading: &'static str,
+    pub icon: Option<icondata::Icon>,
     pub items: Vec<NavLinkSpec>,
 }
 
@@ -24,68 +26,151 @@ pub fn ScopedSidebarNav(
     #[prop(into)] title: TextProp,
 ) -> AnyView {
     let location = use_location();
-    let navigate = use_navigate();
+
+    let route_entries: Vec<(&'static str, &'static str)> = sections
+        .iter()
+        .flat_map(|section| {
+            section
+                .items
+                .iter()
+                .map(move |item| (item.href, section.heading))
+        })
+        .collect();
+
+    let initial_path = location.pathname.get_untracked();
+    let initial_match = route_entries.iter().find(|(href, _)| {
+        initial_path == *href
+            || (*href != "/servers"
+            && *href != "/config"
+            && *href != "/user/prefs"
+            && initial_path.starts_with(*href))
+    });
+
+    let initial_selected = initial_match.map(|(href, _)| (*href).to_string());
+
+    // let mut initial_open: Vec<String> = sections
+    //     .iter()
+    //     .filter(|s| !s.heading.is_empty() && !s.items.is_empty())
+    //     .map(|s| s.heading.to_string())
+    //     .collect();
+//
+    // if let Some((_, category)) = initial_match {
+    //     if !category.is_empty() && !initial_open.iter().any(|c| c == category) {
+    //         initial_open.push((*category).to_string());
+    //     }
+    // }
+
+    // By default, only open the section that the current page belongs to
+    let initial_open: Vec<String> = initial_match
+        .and_then(|(_, category)| (!category.is_empty()).then(|| vec![(*category).to_string()]))
+        .unwrap_or_default();
+
+    let selected_value = RwSignal::new(initial_selected);
+    let open_categories = RwSignal::new(initial_open);
+    let collapsed = RwSignal::new(false);
+
+    #[cfg(not(feature = "ssr"))]
+    Effect::new(move |_| {
+        let path = location.pathname.get();
+        let active_match = route_entries.iter().find(|(href, _)| {
+            path == *href
+                || (*href != "/servers"
+                && *href != "/config"
+                && *href != "/user/prefs"
+                && path.starts_with(*href))
+        });
+
+        if let Some((matched_href, category)) = active_match {
+            selected_value.set(Some((*matched_href).to_string()));
+            if !category.is_empty() {
+                open_categories.update(|open| {
+                    if !open.iter().any(|c| c == category) {
+                        open.push((*category).to_string());
+                    }
+                });
+            }
+        } else {
+            selected_value.set(None);
+        }
+    });
+
+    // Keep collapsible=true so NavigationInjection wires collapsed state into all child items/categories,
+    // and also bind wrapper width so the rail visibly shrinks to icon-only width.
+    let config = NavigationConfig::default()
+        .with_selected_value(selected_value)
+        .with_density(NavigationDensity::Compact)
+        .with_open_categories(open_categories)
+        .with_collapsible(true)
+        .with_collapsed(collapsed);
 
     view! {
-        <nav
-            aria-label=aria_label
-            style="display: flex; flex-direction: column; gap: 18px; padding: 12px; border-radius: 8px; background: var(--colorNeutralBackground2, rgba(128,128,128,0.06)); border: 1px solid var(--colorNeutralStroke2, rgba(128,128,128,0.18));"
-        >
-        <h1 style="font-size: 22px; font-weight: 500; margin: 4px 0 0 10px;">{move || title.get()}</h1>
-            {sections
-                .into_iter()
-                .map(|section| {
-                    let navigate = navigate.clone();
-                    view! {
-                        <div style="display: flex; flex-direction: column; gap: 4px;">
-                            <div style="padding: 4px 10px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.65;">
-                                {section.heading}
-                            </div>
+            <Navigation config=config>
+                <NavigationBody slot>
+                    {sections
+                        .into_iter()
+                        .map(|section| {
+                            if section.heading.is_empty() {
+                                section
+                                    .items
+                                    .into_iter()
+                                    .map(|item| {
+                                        let href = item.href;
+                                        let item_config = NavigationItemConfig::new(href)
+                                            .with_href(Signal::derive(move || href.to_string()));
 
-                            {section
-                                .items
-                                .into_iter()
-                                .map(|item| {
-                                    let navigate = navigate.clone();
-                                    let href = item.href;
-                                    let is_active = move || {
-                                        let path = location.pathname.get();
-                                        path == href || (href != "/servers" && href != "/config" && href != "/user/prefs" && path.starts_with(href))
-                                    };
+                                        view! {
+                                            <NavigationItem
+                                                config=item_config
+                                                icon=item.icon
+                                            >
+                                                {item.label}
+                                            </NavigationItem>
+                                        }
+                                        .into_any()
+                                    })
+                                    .collect_view()
+                                    .into_any()
+                            } else {
+                                let category_icon = section.icon.unwrap_or(icondata::AiFolderOutlined);
 
-                                    view! {
-                                        <button
-                                            type="button"
-                                            on:click=move |_| navigate(href, Default::default())
-                                            style=move || {
-                                                let active = is_active();
-                                                format!(
-                                                    "display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: none; border-radius: 6px; cursor: pointer; text-align: left; font-size: 0.875rem; font-weight: {}; background: {}; color: inherit;",
-                                                    if active { "600" } else { "400" },
-                                                    if active {
-                                                        "var(--colorNeutralBackground1Selected, rgba(128,128,128,0.18))"
-                                                    } else {
-                                                        "transparent"
-                                                    }
-                                                )
-                                            }
-                                        >
-                                            <span style="display: inline-flex; flex-shrink: 0; opacity: 0.85;">
-                                                <Icon icon=item.icon width="16px" height="16px" />
-                                            </span>
-                                            <span>{item.label}</span>
-                                        </button>
-                                    }
-                                })
-                                .collect_view()}
-                        </div>
-                    }
-                })
-                .collect_view()}
-        </nav>
+                                view! {
+                                    <NavigationCategory value=section.heading>
+                                        <NavigationCategoryHeader slot icon=category_icon>
+                                            {section.heading}
+                                        </NavigationCategoryHeader>
+                                        <NavigationSubItemGroup>
+
+                                        {section
+                                            .items
+                                            .into_iter()
+                                            .map(|item| {
+                                                let href = item.href;
+                                                let sub_config = NavigationItemConfig::new(href)
+                                                    .with_href(Signal::derive(move || href.to_string()));
+
+                                                view! {
+                                                    <NavigationSubItem
+                                                        config=sub_config
+                                                        icon=item.icon
+                                                    >
+                                                        {item.label}
+                                                    </NavigationSubItem>
+                                                }
+                                            })
+                                            .collect_view()}
+                                    </NavigationSubItemGroup>
+                                    </NavigationCategory>
+                                }
+                                .into_any()
+                            }
+                        })
+                        .collect_view()}
+                </NavigationBody>
+            </Navigation>
     }
         .into_any()
 }
+
 
 /// 1. Game Servers Sub-Shell Navigation (`/servers/*`)
 #[component]
@@ -93,6 +178,7 @@ pub fn GameServersNav() -> AnyView {
     let sections = vec![
         NavSectionSpec {
             heading: "Fleet & Control",
+            icon: Option::from(icondata::AiDashboardOutlined),
             items: vec![
                 NavLinkSpec {
                     label: "Server Overview",
@@ -113,6 +199,7 @@ pub fn GameServersNav() -> AnyView {
         },
         NavSectionSpec {
             heading: "Gameplay & Moderation",
+            icon: Option::from(icondata::AiDashboardOutlined),
             items: vec![
                 NavLinkSpec {
                     label: "Active Players",
@@ -144,47 +231,204 @@ pub fn GameServersNav() -> AnyView {
 pub fn ServerSettingsNav() -> AnyView {
     let sections = vec![
         NavSectionSpec {
-            heading: "Instance Configuration",
+            heading: "",
+            icon: Option::from(icondata::AiDashboardOutlined),
             items: vec![
                 NavLinkSpec {
-                    label: "General & Site Name",
-                    href: "/config",
-                    icon: icondata::AiSettingOutlined,
-                },
-                NavLinkSpec {
-                    label: "Backend Nodes",
-                    href: "/config/nodes",
-                    icon: icondata::AiClusterOutlined,
+                    label: "Overview",
+                    href: "/config/",
+                    icon: icondata::AiHomeOutlined,
                 },
             ],
         },
         NavSectionSpec {
-            heading: "Integrations",
+            heading: "General",
+            icon: Option::from(icondata::CgOptions),
             items: vec![
                 NavLinkSpec {
-                    label: "Master Server",
-                    href: "/config/secrets",
-                    icon: icondata::AiKeyOutlined,
+                    label: "Instance",
+                    href: "/config/general/",
+                    icon: icondata::HiCubeTransparentOutlineLg,
                 },
                 NavLinkSpec {
-                    label: "Webhooks & Alerts",
-                    href: "/config/webhooks",
-                    icon: icondata::AiApiOutlined,
+                    label: "Appearance",
+                    href: "/config/appearance/",
+                    icon: icondata::HiPaintBrushOutlineLg,
+                },
+                NavLinkSpec {
+                    label: "Features",
+                    href: "/config/features/",
+                    icon: icondata::BiToggleLeftRegular,
                 },
             ],
         },
         NavSectionSpec {
-            heading: "Security & Integrations",
+            heading: "Service",
+            icon: Option::from(icondata::FaRankingStarSolid),
             items: vec![
                 NavLinkSpec {
-                    label: "HMAC Keys & Secrets",
-                    href: "/config/secrets",
-                    icon: icondata::AiKeyOutlined,
+                    label: "Content Cycle",
+                    href: "/config/status/",
+                    icon: icondata::BiSunRegular,
                 },
                 NavLinkSpec {
-                    label: "Roles & Access",
-                    href: "/config/roles",
-                    icon: icondata::AiUserSwitchOutlined,
+                    label: "Events",
+                    href: "/config/events/",
+                    icon: icondata::AiCalendarOutlined,
+                },
+                NavLinkSpec {
+                    label: "Marketplace",
+                    href: "/config/marketplace/",
+                    icon: icondata::BiStoreAltRegular,
+                },
+                NavLinkSpec {
+                    label: "DLC",
+                    href: "/config/dlc/",
+                    icon: icondata::BiCartDownloadRegular,
+                },
+                NavLinkSpec {
+                    label: "Mods",
+                    href: "/config/mods/",
+                    icon: icondata::BiPackageRegular,
+                },
+            ],
+        },
+        NavSectionSpec {
+            heading: "Tools",
+            icon: Option::from(icondata::AiToolOutlined),
+            items: vec![
+                NavLinkSpec {
+                    label: "Public Status Page",
+                    href: "/config/status/",
+                    icon: icondata::BsActivity,
+                },
+                NavLinkSpec {
+                    label: "Blog",
+                    href: "/config/blog/",
+                    icon: icondata::BiNewsRegular,
+                },
+                NavLinkSpec {
+                    label: "Replays",
+                    href: "/config/blog/",
+                    icon: icondata::BiMoviePlayRegular,
+                },
+                NavLinkSpec {
+                    label: "Organization Profiles",
+                    href: "/config/blog/",
+                    icon: icondata::OcOrganizationSm,
+                },
+                NavLinkSpec {
+                    label: "Player Profiles",
+                    href: "/config/blog/",
+                    icon: icondata::ImProfile,
+                },
+                NavLinkSpec {
+                    label: "Server Templates",
+                    href: "/config/blog/",
+                    icon: icondata::CgTemplate,
+                },
+                NavLinkSpec {
+                    label: "Custom Properties",
+                    href: "/config/blog/",
+                    icon: icondata::LuShapes,
+                },
+                NavLinkSpec {
+                    label: "Scripts",
+                    href: "/config/blog/",
+                    icon: icondata::BiCodeAltRegular,
+                },
+            ],
+        },
+        NavSectionSpec {
+            heading: "Connections",
+            icon: Option::from(icondata::LuUnplug),
+            items: vec![
+                NavLinkSpec {
+                    label: "Game Servers",
+                    href: "/config/servers/",
+                    icon: icondata::BiServerRegular,
+                },
+                NavLinkSpec {
+                    label: "Aevus Master Server",
+                    href: "/config/aevus/",
+                    icon: icondata::VsServerEnvironment,
+                },
+                NavLinkSpec {
+                    label: "Archon",
+                    href: "/config/archon/",
+                    icon: icondata::HiHandRaisedOutlineLg,
+                },
+                NavLinkSpec {
+                    label: "EOS",
+                    href: "/config/archon/",
+                    icon: icondata::SiEpicgames,
+                },
+                NavLinkSpec {
+                    label: "Steam",
+                    href: "/config/archon/",
+                    icon: icondata::BiSteam,
+                },
+                NavLinkSpec {
+                    label: "Webhooks",
+                    href: "/config/webhooks/",
+                    icon: icondata::LuWebhook,
+                },
+                NavLinkSpec {
+                    label: "Analytics",
+                    href: "/config/analytics/",
+                    icon: icondata::IoAnalytics,
+                },
+                NavLinkSpec {
+                    label: "Integrations",
+                    href: "/config/webhooks/",
+                    icon: icondata::FaCubesSolid,
+                },
+            ],
+        },
+        NavSectionSpec {
+            heading: "Security",
+            icon: Option::from(icondata::BiCheckShieldRegular),
+            items: vec![
+                NavLinkSpec {
+                    label: "Users",
+                    href: "/config/users/",
+                    icon: icondata::LuUsers,
+                },
+                NavLinkSpec {
+                    label: "Roles",
+                    href: "/config/roles/",
+                    icon: icondata::AiLockOutlined,
+                },
+                NavLinkSpec {
+                    label: "Secrets",
+                    href: "/config/secrets/",
+                    icon: icondata::BsKey,
+                },
+            ],
+        },
+        NavSectionSpec {
+            heading: "System",
+            icon: Option::from(icondata::FaGearsSolid),
+            items: vec![
+                NavLinkSpec {
+                    label: "Network",
+                    href: "/config/network/",
+                    icon: icondata::LuNetwork,
+                },
+                NavLinkSpec {
+                    label: "Logging",
+                    href: "/config/logging/",
+                    icon: icondata::CgList,
+                },
+                NavLinkSpec {
+                    label: "Backup",
+                    href: "/config/backup/",
+                    icon: icondata::LuDatabaseBackup,
+                },
+                NavLinkSpec {
+                    label: "Operations",
+                    href: "/config/operations/",
+                    icon: icondata::BsLifePreserver,
                 },
             ],
         },
@@ -202,6 +446,7 @@ pub fn UserSettingsNav() -> AnyView {
     let sections = vec![
         NavSectionSpec {
             heading: "",
+            icon: Option::from(icondata::AiDashboardOutlined),
             items: vec![
                 NavLinkSpec {
                     label: "Account",
@@ -227,6 +472,7 @@ pub fn UserSettingsNav() -> AnyView {
         },
         NavSectionSpec {
             heading: "Security",
+            icon: Option::from(icondata::AiDashboardOutlined),
             items: vec![
                 NavLinkSpec {
                     label: "Notifications",

@@ -1,5 +1,9 @@
-﻿pub mod site_config;
+﻿pub mod site_configuration_general;
 pub mod status;
 pub mod user_prefs;
 pub mod login;
 pub mod userprefs_appearance_page;
+pub mod blog;
+pub mod site_configuration_overview;
+pub mod site_configuration_appearance;
+pub mod site_configuration_secrets;

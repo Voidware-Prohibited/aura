@@ -241,7 +241,7 @@ pub fn ServerStatusSummaryWidget() -> impl IntoView {
                         </ActionMenuButton>
                     </div>
 
-                    // <StatusBackend />
+                    <StatusBackend />
                 </div>
             </Material>
         </div>

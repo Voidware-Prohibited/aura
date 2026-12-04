@@ -28,6 +28,10 @@ use crate::components::nav_state::MenuNode;
 use crate::components::notification_menu::{NotificationCategory, NotificationEntry, NotificationMenu, NotificationSeverity};
 use crate::components::section_navs::{GameServersNav, ServerSettingsNav, UserSettingsNav};
 use crate::components::section_shell::SectionSubShell;
+use crate::pages::blog::BlogIndex;
+use crate::pages::site_configuration_appearance::SiteConfigurationAppearance;
+use crate::pages::site_configuration_overview::SiteConfigurationOverview;
+use crate::pages::site_configuration_secrets::SiteConfigurationSecrets;
 use crate::pages::user_prefs::UserPrefs;
 use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
@@ -67,7 +71,7 @@ fn ProtectedSiteConfig() -> impl IntoView {
     use crate::entities::user::Role;
     view! {
         <RequireRole min_role=Role::User>
-            <crate::pages::site_config::SiteConfigPage />
+            <crate::pages::site_configuration_general::SiteConfigurationGeneral />
         </RequireRole>
     }
 }
@@ -191,7 +195,9 @@ pub fn App() -> impl IntoView {
                                         <div style="flex: 1; padding: 24px;">
                                             <Routes fallback=|| view! { <p>"Not found"</p> }>
                                                 <Route path=StaticSegment("") view=HomePage/>
-                                                // <Route path=StaticSegment("login") view=crate::pages::login::LoginPage/>
+                                                <ParentRoute path=StaticSegment("blog") view=leptos_router::nested_router::Outlet>
+                                                    <Route path=StaticSegment("") view=BlogIndex/>
+                                                </ParentRoute>
                                                 <ParentRoute path=StaticSegment("auth") view=leptos_router::nested_router::Outlet>
                                                     <Route path=StaticSegment("signin") view=crate::pages::login::LoginPage/>
                                                     // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
@@ -209,7 +215,11 @@ pub fn App() -> impl IntoView {
 
                                                 // 2. Server Settings Sub-Shell (Role-Gated)
                                                 <ParentRoute path=StaticSegment("config") view=ServerSettingsShell>
-                                                    <Route path=StaticSegment("") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("") view=SiteConfigurationOverview/>
+                                                    <Route path=StaticSegment("general") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("instance") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("appearance") view=SiteConfigurationAppearance/>
+                                                    <Route path=StaticSegment("secrets") view=SiteConfigurationSecrets/>
                                                     // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
                                                     <Route path=StaticSegment("webhooks") view=UserPrefs/>
                                                 </ParentRoute>
@@ -246,9 +256,34 @@ pub fn App() -> impl IntoView {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct AppBarTitle(pub RwSignal<String>);
+
+impl AppBarTitle {
+    pub fn set(&self, title: impl Into<Signal<String>> + 'static) {
+        let sig = title.into();
+        self.0.set(sig.get_untracked());
+
+        #[cfg(not(feature = "ssr"))]
+        {
+            let target = self.0;
+            Effect::new(move |_| {
+                target.set(sig.get());
+            });
+        }
+    }
+}
+
+pub fn use_page_title(title: impl Into<Signal<String>> + 'static) {
+    if let Some(ctx) = use_context::<AppBarTitle>() {
+        ctx.set(title);
+    }
+}
+
 #[component]
 fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl IntoView {
     let session = auth.session();
+
     use crate::components::nav_components::{CollapsibleSlot, HamburgerButton, NavMenu};
     use crate::components::nav_state::AppNavProvider;
     use components::density_switcher::DensitySwitcher;
@@ -257,6 +292,10 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
     use components::user_menu::UserMenu;
     use components::nav_items::build_nav_items;
     use std::option::Option::{None, Some};
+
+    let default_title = move_tr!("nav-dashboard");
+    let title_signal = RwSignal::new(default_title.get_untracked());
+    provide_context(AppBarTitle(title_signal));
 
     let notifications = RwSignal::new(vec![
         NotificationEntry {
@@ -391,7 +430,7 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
                             <img src="/images/glyph.png" alt="glyph.png" style="height: 35px; width: 35px;" height="35px" width="35px"/>
                         </a>
                         <a href="/">
-                            <Title3>{move_tr!("dashboard-title")}</Title3>
+                            <Title3>{move || title_signal.get()}</Title3>
                         </a>
                         <NavMenu />
                     </Flex>
