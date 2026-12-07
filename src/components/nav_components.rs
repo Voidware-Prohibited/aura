@@ -17,7 +17,7 @@ pub fn HamburgerButton(
     view! {
         <div class="orb-nav-mobile-only orb-hamburger-wrapper">
             <Button
-                appearance=ButtonAppearance::Subtle
+                appearance=ButtonAppearance::Subtle class="aura-hamburger-button"
                 attr:aria-label=move || i18n.tr("nav-open-menu")
                 on:click=move |_| nav.is_open.update(|open| *open = !*open)
             >

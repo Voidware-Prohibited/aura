@@ -5,9 +5,9 @@ use crate::server::site_config::{
 use leptos::prelude::*;
 use leptos_fluent::tr;
 use orbital::{AuthContext, AuthSession};
-use orbital::components::{Button, ButtonAppearance, Card, Field, Flex, FlexGap, Icon, Image, ImageConfig, ImageShape, Input, InputAppearance, InputBind, InputRule, Material, MaterialElevation, MaterialVariant, MessageBar, MessageBarActions, MessageBarBody, MessageBarIntent, MessageBarLayout, MessageBarTitle, Select, Tag, Text, TextTag};
+use orbital::components::{Button, ButtonAppearance, ButtonSize, Card, Field, Flex, FlexGap, Icon, Image, ImageConfig, ImageShape, Input, InputAppearance, InputBind, InputRule, Material, MaterialElevation, MaterialVariant, MessageBar, MessageBarActions, MessageBarBody, MessageBarIntent, MessageBarLayout, MessageBarTitle, Select, Tag, Text, TextTag};
 use orbital_charts::{AxisDef, Gauge, GaugeLabel, PieChart, ScaleType, SeriesDef};
-use crate::app::use_page_title;
+use crate::app::{use_app_bar_section, use_page_title};
 use crate::components::aspira_overview_issues_summary::AspiraOverviewIssuesSummary;
 use crate::components::icon_list_entry::IconListEntry;
 use crate::components::site_configuration_overview_environment::SiteConfigurationOverviewEnvironment;
@@ -61,11 +61,13 @@ pub fn SiteConfigurationOverview() -> impl IntoView {
 
     let value = RwSignal::new(String::new());
 
-    use_page_title(tr!("status-title"));
+    use_page_title(tr!("site-configuration-overview"));
+    use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
 
     // Optional: Re-update on client if language changes
     Effect::new(move |_| {
-        use_page_title(tr!("nav-site-configuration"));
+        use_page_title(tr!("site-configuration-overview"));
+        use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
     });
 
     view! {
@@ -78,51 +80,54 @@ pub fn SiteConfigurationOverview() -> impl IntoView {
                     }.into_any(),
                     Some(Ok(_)) => view! {
 
-                            <MessageBar intent=MessageBarIntent::Info layout=MessageBarLayout::Multiline class="message-bar-info-update">
-                                <MessageBarTitle>"An Aura Update is available"</MessageBarTitle>
-                                <MessageBarBody>"Aura v0.0.1 has been released. Please update immediately."</MessageBarBody>
-                                <MessageBarActions>
-                                    <Button>"Update"</Button>
-                                </MessageBarActions>
-                            </MessageBar>
+                            <div class="content-flex-container">
+                                <MessageBar intent=MessageBarIntent::Info layout=MessageBarLayout::Multiline class="message-bar-info-update">
+                                    <MessageBarTitle>"An Aura Update is available"</MessageBarTitle>
+                                    <MessageBarBody>"Aura v0.0.1 has been released. Please update immediately."</MessageBarBody>
+                                    <MessageBarActions>
+                                        <Button size=ButtonSize::Small>"Update Now"</Button>
+                                    </MessageBarActions>
+                                </MessageBar>
 
-                            <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
-                                <div style="padding: 16px;">
-                                    <SiteConfigurationOverviewEnvironment />
-                                </div>
-                            </Material>
+                                <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
+                                    <div style="padding: 16px;">
+                                        <SiteConfigurationOverviewEnvironment />
+                                    </div>
+                                </Material>
 
-                            <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
-                                <div style="padding: 16px;">
-                                    <AspiraOverviewIssuesSummary />
-                                </div>
-                            </Material>
+                                <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
+                                    <div style="padding: 16px;">
+                                        <AspiraOverviewIssuesSummary />
+                                    </div>
+                                </Material>
 
-                            <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
-                                <div style="padding: 16px;">
-                                    <Gauge
-                                     value=Some(85.0)
-                                     value_max=100.0
-                                     label=GaugeLabel::Text("Uptime".into())
-                                     aria_value_text="85% Uptime"
-                                     width=200.0
-                                     height=200.0
-                                 />
-                                </div>
-                            </Material>
+                                <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
+                                    <div style="padding: 16px;">
+                                        <Gauge
+                                         value=Some(85.0)
+                                         value_max=100.0
+                                         label=GaugeLabel::Text("Uptime".into())
+                                         aria_value_text="85% Uptime"
+                                         width=200.0
+                                         height=200.0
+                                     />
+                                    </div>
+                                </Material>
 
-                            <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
-                                <div style="padding: 16px;">
-                                    <PieChart
-                                     series=vec![market_share_pie_slices()]
-                                     x_axis=vec![market_share_x_axis()]
-                                     inner_radius="45%".to_string()
-                                     padding_angle=2.0
-                                     width=520.0
-                                     height=320.0
-                                 />
-                                </div>
-                            </Material>
+                                <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
+                                    <div style="padding: 16px;">
+                                        <PieChart
+                                         series=vec![market_share_pie_slices()]
+                                         x_axis=vec![market_share_x_axis()]
+                                         inner_radius="45%".to_string()
+                                         padding_angle=2.0
+                                         width=520.0
+                                         height=320.0
+                                     />
+                                    </div>
+                                </Material>
+                            </div>
+
                     }.into_any(),
                     None => view! { <div /> }.into_any(),
                 }}

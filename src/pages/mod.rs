@@ -7,3 +7,6 @@ pub mod blog;
 pub mod site_configuration_overview;
 pub mod site_configuration_appearance;
 pub mod site_configuration_secrets;
+pub mod home;
+pub mod errors;
+pub mod site_configuration_servers;

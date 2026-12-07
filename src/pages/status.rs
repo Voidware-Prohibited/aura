@@ -14,7 +14,7 @@ pub fn Status() -> impl IntoView {
         use_page_title(tr!("status-title"));
     });
     view! {
-        <div data-testid="status-page" class="w-full h-full">
+        <div data-testid="status-page" class="content-flex-container h-full">
             <Flex gap=FlexGap::Medium full_width=true fill=true wrap=FlexWrap::Wrap class="w-full min-h-full content-start">
                 <ServerStatusSummaryWidget />
                 <ServerStatusSummaryWidget />

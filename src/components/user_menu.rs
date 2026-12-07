@@ -59,7 +59,7 @@ pub fn UserMenu() -> impl IntoView {
                         >
                             <MenuTrigger slot>
                                 <Button
-                                    appearance=ButtonAppearance::Subtle
+                                    appearance=ButtonAppearance::Subtle class="aura-user-menu-button"
                                     attr:aria-label="User account menu"
                                 >
                                     <div data-testid="presence-badge-avatar">

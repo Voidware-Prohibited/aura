@@ -1,8 +1,7 @@
-use std::collections::HashSet;
 use leptos::prelude::*;
 use leptos_fluent::tr;
 use leptos_router::hooks::{use_location, use_navigate};
-use orbital::components::{Button, ButtonAppearance, Icon, Navigation, NavigationBody, NavigationCategory, NavigationCategoryHeader, NavigationConfig, NavigationDensity, NavigationFooter, NavigationHeader, NavigationItem, NavigationItemConfig, NavigationSubItem, NavigationSubItemGroup, Text, TextWeight};
+use orbital::components::{Navigation, NavigationBody, NavigationCategory, NavigationCategoryHeader, NavigationConfig, NavigationDensity, NavigationItem, NavigationItemConfig, NavigationSubItem, NavigationSubItemGroup};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NavLinkSpec {
@@ -247,13 +246,13 @@ pub fn ServerSettingsNav() -> AnyView {
             items: vec![
                 NavLinkSpec {
                     label: "Instance",
-                    href: "/config/general/",
-                    icon: icondata::HiCubeTransparentOutlineLg,
+                    href: "/config/instance/",
+                    icon: icondata::BsWindow,
                 },
                 NavLinkSpec {
                     label: "Appearance",
                     href: "/config/appearance/",
-                    icon: icondata::HiPaintBrushOutlineLg,
+                    icon: icondata::BsBrush,
                 },
                 NavLinkSpec {
                     label: "Features",
@@ -263,18 +262,49 @@ pub fn ServerSettingsNav() -> AnyView {
             ],
         },
         NavSectionSpec {
+            heading: "Moderation",
+            icon: Option::from(icondata::LuGavel),
+            items: vec![
+                NavLinkSpec {
+                    label: "Rules",
+                    href: "/config/rules/",
+                    icon: icondata::BiNoEntryRegular,
+                },
+                NavLinkSpec {
+                    label: "Sanctions",
+                    href: "/config/sanctions/",
+                    icon: icondata::FaHandcuffsSolid,
+                },
+                NavLinkSpec {
+                    label: "Lists",
+                    href: "/config/lists/",
+                    icon: icondata::CgPlayListRemove,
+                },
+            ],
+        },
+        NavSectionSpec {
             heading: "Service",
             icon: Option::from(icondata::FaRankingStarSolid),
             items: vec![
                 NavLinkSpec {
                     label: "Content Cycle",
-                    href: "/config/status/",
+                    href: "/config/content-cycle/",
                     icon: icondata::BiSunRegular,
                 },
                 NavLinkSpec {
                     label: "Events",
                     href: "/config/events/",
                     icon: icondata::AiCalendarOutlined,
+                },
+                NavLinkSpec {
+                    label: "Community",
+                    href: "/config/community/",
+                    icon: icondata::LuUsers,
+                },
+                NavLinkSpec {
+                    label: "Leaderboards",
+                    href: "/config/leaderboards/",
+                    icon: icondata::AiTrophyOutlined,
                 },
                 NavLinkSpec {
                     label: "Marketplace",
@@ -309,32 +339,32 @@ pub fn ServerSettingsNav() -> AnyView {
                 },
                 NavLinkSpec {
                     label: "Replays",
-                    href: "/config/blog/",
+                    href: "/config/replays/",
                     icon: icondata::BiMoviePlayRegular,
                 },
                 NavLinkSpec {
                     label: "Organization Profiles",
-                    href: "/config/blog/",
+                    href: "/config/organization-profiles/",
                     icon: icondata::OcOrganizationSm,
                 },
                 NavLinkSpec {
                     label: "Player Profiles",
-                    href: "/config/blog/",
+                    href: "/config/player-profiles/",
                     icon: icondata::ImProfile,
                 },
                 NavLinkSpec {
                     label: "Server Templates",
-                    href: "/config/blog/",
+                    href: "/config/server-templates/",
                     icon: icondata::CgTemplate,
                 },
                 NavLinkSpec {
                     label: "Custom Properties",
-                    href: "/config/blog/",
+                    href: "/config/custom-properties/",
                     icon: icondata::LuShapes,
                 },
                 NavLinkSpec {
                     label: "Scripts",
-                    href: "/config/blog/",
+                    href: "/config/scripts/",
                     icon: icondata::BiCodeAltRegular,
                 },
             ],
@@ -356,16 +386,16 @@ pub fn ServerSettingsNav() -> AnyView {
                 NavLinkSpec {
                     label: "Archon",
                     href: "/config/archon/",
-                    icon: icondata::HiHandRaisedOutlineLg,
+                    icon: icondata::AiCrownOutlined,
                 },
                 NavLinkSpec {
                     label: "EOS",
-                    href: "/config/archon/",
+                    href: "/config/eos/",
                     icon: icondata::SiEpicgames,
                 },
                 NavLinkSpec {
                     label: "Steam",
-                    href: "/config/archon/",
+                    href: "/config/steam/",
                     icon: icondata::BiSteam,
                 },
                 NavLinkSpec {
@@ -380,7 +410,7 @@ pub fn ServerSettingsNav() -> AnyView {
                 },
                 NavLinkSpec {
                     label: "Integrations",
-                    href: "/config/webhooks/",
+                    href: "/config/integrations/",
                     icon: icondata::FaCubesSolid,
                 },
             ],
@@ -392,7 +422,7 @@ pub fn ServerSettingsNav() -> AnyView {
                 NavLinkSpec {
                     label: "Users",
                     href: "/config/users/",
-                    icon: icondata::LuUsers,
+                    icon: icondata::LuUser,
                 },
                 NavLinkSpec {
                     label: "Roles",
@@ -410,6 +440,11 @@ pub fn ServerSettingsNav() -> AnyView {
             heading: "System",
             icon: Option::from(icondata::FaGearsSolid),
             items: vec![
+                NavLinkSpec {
+                    label: "Statistics",
+                    href: "/config/stats/",
+                    icon: icondata::ImStatsBars,
+                },
                 NavLinkSpec {
                     label: "Network",
                     href: "/config/network/",

@@ -69,6 +69,7 @@ async fn async_main() {
     let site_root = std::path::PathBuf::from(leptos_options.site_root.as_ref());
     let pkg_dir = site_root.join(leptos_options.site_pkg_dir.as_ref());
     let fonts_dir = site_root.join("fonts");
+    let public_dir = site_root.join("public");
 
     let main_css_path = format!("{}/pkg/authenticated-dashboard.css", leptos_options.site_root);
     let db_fallback = db.clone();
@@ -91,6 +92,7 @@ async fn async_main() {
         .route("/orbital-theme-baseline.css", get(orbital_baseline_css))
         .nest_service("/pkg", ServeDir::new(pkg_dir))
         .nest_service("/fonts", ServeDir::new(fonts_dir))
+        .nest_service("/public", ServeDir::new(public_dir))
         .leptos_routes_with_context(
             &leptos_options,
             routes,

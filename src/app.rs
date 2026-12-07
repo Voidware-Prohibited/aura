@@ -5,11 +5,7 @@ use leptos_fluent::{leptos_fluent, move_tr, tr, I18n};
 use leptos_meta::*;
 use leptos_router::components::{ParentRoute, Route, Router, Routes};
 use leptos_router::StaticSegment;
-use orbital::components::{
-    AppBar, AppBarLeading, AppBarMaterial, AppBarPosition, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader,
-    CardHeaderDescription, Flex, FlexAlign, FlexGap, MaterialCorners, MaterialElevation,
-    MaterialVariant, Subtitle1, Title3,
-};
+use orbital::components::{AppBar, AppBarLeading, AppBarMaterial, AppBarPosition, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader, CardHeaderDescription, Flex, FlexAlign, FlexGap, Icon, MaterialCorners, MaterialElevation, MaterialVariant, Subtitle1, Title3};
 use orbital::routes::RequireAuthenticated;
 use orbital::{
     init_auth_resource, orbital_shell_with_meta, provide_auth_context, AuthSession,
@@ -28,10 +24,13 @@ use crate::components::nav_state::MenuNode;
 use crate::components::notification_menu::{NotificationCategory, NotificationEntry, NotificationMenu, NotificationSeverity};
 use crate::components::section_navs::{GameServersNav, ServerSettingsNav, UserSettingsNav};
 use crate::components::section_shell::SectionSubShell;
-use crate::pages::blog::BlogIndex;
+use crate::pages::blog::{BlogIndex, BlogPost};
+use crate::pages::errors::Error404;
+use crate::pages::home::{HomeAuthenticated, HomePublic};
 use crate::pages::site_configuration_appearance::SiteConfigurationAppearance;
 use crate::pages::site_configuration_overview::SiteConfigurationOverview;
 use crate::pages::site_configuration_secrets::SiteConfigurationSecrets;
+use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServer};
 use crate::pages::user_prefs::UserPrefs;
 use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
@@ -144,30 +143,6 @@ pub fn App() -> impl IntoView {
     provide_context(theme);
     persist_theme_effect(theme);
 
-    // BEGIN Track Scrolling State
-    let header_hidden = RwSignal::new(false);
-    let last_scroll_top = RwSignal::new(0.0_f64);
-
-    let on_main_scroll = move |ev: Event| {
-    let target = event_target::<leptos::web_sys::HtmlElement>(&ev);
-    let current = target.scroll_top() as f64;
-    let previous = last_scroll_top.get_untracked();
-
-    if current <= 10.0 {
-        // Always show when near the top of the page
-        header_hidden.set(false);
-    } else if current > previous + 5.0 {
-        // Scrolling down -> slide header up
-        header_hidden.set(true);
-    } else if current < previous - 5.0 {
-        // Scrolling up -> slide header back down
-        header_hidden.set(false);
-    }
-
-    last_scroll_top.set(current);
-    };
-    // END Track Scrolling State
-
     view! {
         <I18nProvider>
             <OrbitalThemeProvider theme=theme>
@@ -192,18 +167,21 @@ pub fn App() -> impl IntoView {
                                         // <div class="app-header-wrapper" class:header-hidden=move || header_hidden.get() >
                                         //     <DashboardChrome auth=auth theme=theme />
                                         // </div>
-                                        <div style="flex: 1; padding: 24px;">
-                                            <Routes fallback=|| view! { <p>"Not found"</p> }>
-                                                <Route path=StaticSegment("") view=HomePage/>
+                                        <div style="flex: 1; padding-bottom: 16px">
+                                            <Routes fallback=Error404>
+                                                <Route path=StaticSegment("") view=HomePublic/>
                                                 <ParentRoute path=StaticSegment("blog") view=leptos_router::nested_router::Outlet>
                                                     <Route path=StaticSegment("") view=BlogIndex/>
+                                                    <Route path=StaticSegment("post") view=BlogPost/>
+                                                    <Route path=StaticSegment("category") view=BlogPost/>
+                                                    <Route path=StaticSegment("search") view=BlogPost/>
                                                 </ParentRoute>
                                                 <ParentRoute path=StaticSegment("auth") view=leptos_router::nested_router::Outlet>
                                                     <Route path=StaticSegment("signin") view=crate::pages::login::LoginPage/>
                                                     // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
                                                 </ParentRoute>
                                                 <Route path=StaticSegment("status") view=crate::pages::status::Status/>
-                                                <Route path=StaticSegment("dashboard") view=ProtectedDashboard/>
+                                                <Route path=StaticSegment("dashboard") view=HomeAuthenticated/>
                                                 <Route path=StaticSegment("user_prefs") view=crate::pages::user_prefs::UserPrefs/>
                                                 // <Route path=StaticSegment("config") view=ProtectedSiteConfig/>
 
@@ -218,6 +196,12 @@ pub fn App() -> impl IntoView {
                                                     <Route path=StaticSegment("") view=SiteConfigurationOverview/>
                                                     <Route path=StaticSegment("general") view=ProtectedSiteConfig/>
                                                     <Route path=StaticSegment("instance") view=ProtectedSiteConfig/>
+                                                    <ParentRoute path=StaticSegment("servers") view=leptos_router::nested_router::Outlet>
+                                                        <Route path=StaticSegment("") view=SiteConfigurationServers/>
+                                                        <Route path=StaticSegment("add") view=SiteConfigurationServersAddServer/>
+                                                        <Route path=StaticSegment("import") view=SiteConfigurationServersAddServer/>
+                                                        // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
+                                                    </ParentRoute>
                                                     <Route path=StaticSegment("appearance") view=SiteConfigurationAppearance/>
                                                     <Route path=StaticSegment("secrets") view=SiteConfigurationSecrets/>
                                                     // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
@@ -280,6 +264,58 @@ pub fn use_page_title(title: impl Into<Signal<String>> + 'static) {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct AppBarSection {
+    pub section_title: RwSignal<String>,
+    pub url: RwSignal<Option<String>>,
+}
+
+pub fn use_app_bar_section(
+    section_title: impl Into<String>,
+    url: impl Into<Option<String>>,
+) {
+    if let Some(section) = use_context::<AppBarSection>() {
+        section.section_title.set(section_title.into());
+        section.url.set(url.into());
+    }
+}
+
+pub fn clear_app_bar_section() {
+    if let Some(section) = use_context::<AppBarSection>() {
+        section.section_title.set(String::new());
+        section.url.set(None);
+    }
+}
+
+impl AppBarSection {
+    pub fn set(
+        &self,
+        section_title: impl Into<Signal<String>> + 'static,
+        url: impl Into<Signal<Option<String>>> + 'static,
+    ) {
+        let title_sig = section_title.into();
+        let url_sig = url.into();
+
+        self.section_title.set(title_sig.get_untracked());
+        self.url.set(url_sig.get_untracked());
+
+        #[cfg(not(feature = "ssr"))]
+        {
+            let target_title = self.section_title;
+            let target_url = self.url;
+            Effect::new(move |_| {
+                target_title.set(title_sig.get());
+                target_url.set(url_sig.get());
+            });
+        }
+    }
+
+    pub fn clear(&self) {
+        self.section_title.set(String::new());
+        self.url.set(None);
+    }
+}
+
 #[component]
 fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl IntoView {
     let session = auth.session();
@@ -296,6 +332,15 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
     let default_title = move_tr!("nav-dashboard");
     let title_signal = RwSignal::new(default_title.get_untracked());
     provide_context(AppBarTitle(title_signal));
+
+    let section_title_signal = RwSignal::new(String::new());
+    let section_url_signal = RwSignal::new(None);
+    provide_context(AppBarSection {
+        section_title: section_title_signal,
+        url: section_url_signal,
+    });
+
+    let section = expect_context::<AppBarSection>();
 
     let notifications = RwSignal::new(vec![
         NotificationEntry {
@@ -429,21 +474,38 @@ fn DashboardChrome(auth: orbital::AuthContext, theme: RwSignal<Theme>) -> impl I
                         <a href="/" style="height: 35px; width: 35px;">
                             <img src="/images/glyph.png" alt="glyph.png" style="height: 35px; width: 35px;" height="35px" width="35px"/>
                         </a>
-                        <a href="/">
-                            <Title3>{move || title_signal.get()}</Title3>
-                        </a>
-                        <NavMenu />
+
+                        <Title3>
+                            <Show when=move || !section.section_title.get().is_empty()>
+                                <a
+                                    href=move || section.url.get().unwrap_or_else(|| "/".to_string())
+                                    style="margin-right: 4px" class="appbar-title-section"
+                                >
+                                    {move || section.section_title.get()}
+                                </a>
+                                "/"
+                            </Show>
+                            {move || title_signal.get()}
+                        </Title3>
+
+
                     </Flex>
                 </AppBarLeading>
+                <NavMenu />
                 <AppBarTrailing slot>
                     <Flex align=FlexAlign::Center gap=FlexGap::Small>
                         <CollapsibleSlot>
                             <div style="display: flex; gap: 12px; align-items: center;">
                                 <ThemeSwitcher theme=theme />
-                                <MessageMenu messages=messages />
-                                <NotificationMenu notifications=notifications />
                             </div>
                         </CollapsibleSlot>
+                        <div style="display: flex; gap: 12px; align-items: center;">
+                            <MessageMenu messages=messages />
+                            <NotificationMenu notifications=notifications />
+                            <a href="/config/" style="text-decoration: none;" class="appbar-link-pseudobutton">
+                                <Icon icon=icondata::AiSettingOutlined width="18px" height="18px" class="appbar-link-pseudobutton-icon"/>
+                            </a>
+                        </div>
                         <UserMenu />
                     </Flex>
                 </AppBarTrailing>
@@ -508,49 +570,6 @@ fn AuthControls(auth: orbital::AuthContext, session: RwSignal<AuthSession>) -> i
                 .into_any()
             }
         }}
-    }
-}
-
-#[component]
-fn HomePage() -> impl IntoView {
-    view! {
-        <div data-testid="home-card">
-            <Card>
-                <CardHeader>
-                    <Title3>"Public home"</Title3>
-                    <CardHeaderDescription slot>
-                        "Open /dashboard while signed out to see RequireAuthenticated. Sign in, then revisit."
-                    </CardHeaderDescription>
-                </CardHeader>
-                <CardContent>
-                    <a href="/dashboard" data-testid="goto-dashboard">"Go to protected dashboard →"</a>
-                </CardContent>
-            </Card>
-        </div>
-    }
-}
-
-#[component]
-fn ProtectedDashboard() -> impl IntoView {
-    use components::status_backend::StatusBackend;
-    view! {
-        <RequireAuthenticated>
-            <div data-testid="dashboard-card">
-                <StatusBackend />
-                <Card>
-                    <CardHeader>
-                        <Title3>"Protected dashboard"</Title3>
-                        <CardHeaderDescription slot>
-                            "Visible only when AuthSession::Authenticated. Theme/density prefs persist in localStorage."
-                        </CardHeaderDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Subtitle1>"Welcome — auth gate passed."</Subtitle1>
-                        <PrefsSummary />
-                    </CardContent>
-                </Card>
-            </div>
-        </RequireAuthenticated>
     }
 }
 

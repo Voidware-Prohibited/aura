@@ -84,7 +84,7 @@ pub fn MessageMenu(messages: RwSignal<Vec<MessageEntry>>) -> AnyView {
                                 <CounterBadge count=unread_count() overflow_count=99>
                                     <Button
                                         appearance=ButtonAppearance::Subtle
-                                        icon=icondata::AiMailOutlined
+                                        icon=icondata::OcMailLg
                                     />
                                 </CounterBadge>
                             }}
@@ -92,6 +92,12 @@ pub fn MessageMenu(messages: RwSignal<Vec<MessageEntry>>) -> AnyView {
                     </MenuTrigger>
 
                 <div style="max-height: 320px; width: 320px; max-width: 100%; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; display: flex; flex-direction: column;">
+                    <div>
+                        <div style="display: inline-flex; padding: 8px; gap: 16px">
+                           <a class="link-pseudobutton" href="/user/messages/"><Icon icon=icondata::LuMailbox class="link-pseudobutton-icon"/> Messages</a> <a class="link-pseudobutton" href="/user/messages/"><Icon icon=icondata::OcUnreadLg class="link-pseudobutton-icon"/> Unread (000)</a>
+                        </div>
+                    </div>
+                    <div style="max-height: 320px; width: 320px; max-width: 100%; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; display: flex; flex-direction: column;">
                     {move || {
                         let items = messages.get();
                         if items.is_empty() {
@@ -137,6 +143,7 @@ pub fn MessageMenu(messages: RwSignal<Vec<MessageEntry>>) -> AnyView {
                                 .into_any()
                         }
                     }}
+                </div>
             </div>
 
                 </Menu>
