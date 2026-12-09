@@ -1,6 +1,6 @@
 ﻿use leptos::attr::value;
 use crate::server::site_config::{
-    get_site_config, save_site_config, HmacKeyItem, SaveSiteConfig, SiteConfigDto,
+    get_site_config, HmacKeyItem, SiteConfigDto,
 };
 use leptos::prelude::*;
 use leptos_fluent::tr;
@@ -20,7 +20,6 @@ pub fn SiteConfigurationAppearance() -> impl IntoView {
     };
 
     let config_resource = Resource::new(caller_email, |email| get_site_config(email));
-    let save_action = ServerAction::<SaveSiteConfig>::new();
 
     let site_name = RwSignal::new(String::new());
     let hmac_keys = RwSignal::new(Vec::<HmacKeyItem>::new());

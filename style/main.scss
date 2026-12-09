@@ -88,7 +88,117 @@ body, main {
 	}
 }
 
+.header-inline-button {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 16px;
+}
 
+.secrets-section {
+	margin: 16px 0;
+}
+
+.secrets-box {
+	display: flex;
+	border: 1px solid var(--orb-color-subtle-bg-hover);
+	border-radius: 8px;
+	margin: 0 auto;
+}
+
+.secrets-list {
+	list-style: none;
+	flex-grow: 1;
+	padding: 0;
+	margin: 0;
+	.secrets-list-item {
+
+	}
+
+	li:not(:last-child) {
+		border-bottom: 1px solid var(--orb-color-subtle-bg-hover);
+	}
+}
+
+.secret-entry-row {
+	display: flex;
+	flex-direction: row;
+	padding: 16px;
+	gap: 16px;
+	flex-grow: 1;
+	align-items: center;
+
+	.secret-entry-row-key-last-used {
+		font-style: italic;
+		font-size: 12px;
+		color: var(--orb-color-text-secondary);
+	}
+
+	.secret-entry-row-left-slot {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+
+		.secret-entry-row-icon {
+			margin: 0 auto;
+		}
+
+		.secret-entry-row-tag {
+			display: block;
+			font-size: 12px;
+			color: var(--orb-color-subtle-fg-hover);
+			border: 1px solid var(--orb-color-subtle-bg-hover);
+			border-radius: 8px;
+			padding: 4px 8px
+		}
+	}
+	.secret-entry-row-center-slot {
+		flex-grow: 1;
+		.secret-entry-row-key-title {
+			font-size: 14px;
+			font-weight: 600;
+			flex-grow: 1;
+		}
+		.secret-entry-row-key-link {
+			font-size: 14px;
+			font-weight: 600;
+			color: var(--orb-color-text-primary);
+		}
+		.secret-entry-row-key-hash {
+			font-size: 12px;
+			font-weight: 400;
+		}
+		.secret-entry-row-key-scope {
+			font-size: 12px;
+			font-weight: 400;
+			font-style: italic;
+		}
+		.secret-entry-row-key-hash {
+			font-size: 14px;
+		}
+	}
+}
+
+.button-compact {
+	min-width: 0;
+}
+
+.orbital-button--primary {
+
+	&.button-red {
+		border: 1px solid var(--orb-color-palette-red-border-strong);
+		background-color: var(--orb-color-palette-red-bg);
+		color: var(--orb-color-text-on-brand);
+		&:hover {
+			background-color: color-mix(in srgb, var(--orb-color-palette-red-bg), white 20%);
+		}
+	}
+}
+
+
+.button-red {
+	border: 1px solid var(--orb-color-palette-red-border-strong);
+	color: var(--orb-color-palette-red-fg-strong);
+}
 
 /* Ultrawide monitors (e.g., 3440x1440 and above) */
 @media (min-width: 2560px) {
@@ -206,6 +316,9 @@ body, main {
 	color: var(--orb-color-text-primary);
 	border-radius: var(--orb-radius-md);
 	text-decoration: none;
+	&.primary {
+		background-color: var(--orb-color-brand-bg-hover);
+	}
 	&.secondary {
 		border: 1px solid var(--orb-color-border-default-hover);
 	}

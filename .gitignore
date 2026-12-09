@@ -10,7 +10,6 @@
 /end2end/lanes-out/
 /end2end/playwright-report/
 /end2end/blob-report/
-/end2end/lanes-out/
 __dev_scripts/
 .DS_Store
 /public/orbital-theme-baseline.css
@@ -24,6 +23,7 @@ Cargo.toml.tmp
 .idea
 .sass-cache
 .sass-cache/*
+*.scssc
 
 # Local SQLite databases and WAL/SHM journal files
 dev_store.db
@@ -35,3 +35,4 @@ dev_store.db
 
 # Rust compiler internal error (ICE) crash dumps
 rustc-ice-*.txt
+

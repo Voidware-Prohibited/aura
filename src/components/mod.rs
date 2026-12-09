@@ -27,3 +27,4 @@ pub mod aspira_overview_issues_summary;
 pub mod status_list_entry;
 pub mod site_configuration_overview_environment;
 pub mod server_environment;
+pub mod address_scheduler;

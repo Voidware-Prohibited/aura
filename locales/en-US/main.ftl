@@ -17,10 +17,12 @@ nav-organizations = Organizations
 nav-players = Players
 nav-live-content-cycle = Content Cycle
 nav-live-events = Events
+nav-blog = Blog
 nav-dashboard = Dashboard
+site-configuration = Site Configuration
+site-configuration-overview = Overview
 nav-site-configuration = Site Configuration
 nav-site-configuration-appearance = Appearance
-nav-blog = Blog
 nav-users = Users
 nav-infrastructure = Infrastructure
 nav-game-servers = Game Servers
@@ -30,25 +32,28 @@ nav-eu-central = EU-Central
 nav-open-menu = Open navigation menu
 nav-site-config = Site Config
 nav-login = Login
+
+title-config-secrets-api-tokens = API Tokens
+title-config-secrets-hmac-keys = HMAC Keys
+
+button-save = Guardar
+button-cancel = Cancelar
+button-delete = Delete
+button-config-secrets-new-api-token = New API Token
+button-config-secrets-new-hmac-key = New HMAC Key
 user-prefs-page-title = Preferences
 user-prefs-appearance-title = Appearance
-site-configuration = Site Configuration
-site-configuration-overview = Overview
 config-page-title = Site Configuration
 config-general-heading = General
 config-theme-heading = Theme
-
 input-save = Save
 input-cancel = Cancel
-
 config-brand-icon-heading = Icon
 config-brand-primary-color-heading = Primary Color
 config-brand-secondary-color-heading = Secondary Color
 config-brand-background-color-heading = Background Color
 config-brand-background-image-heading = Background Image
-
 config-theme-surface-style = Surface Style
-
 config-site-name-label = Site Name
 config-site-name-placeholder = Enter your site name
 config-secrets-heading = Secrets
@@ -61,8 +66,6 @@ config-save-btn = Save Configuration
 config-saving-btn = Saving...
 config-saved-msg = Configuration saved successfully.
 config-unauthorized = You must be logged in as a member to view this page.
-
 ui-button-copy-tooltip = Copy to clipboard
 ui-button-copy-tooltip-post = Copied
-
 region-name-na-west = North America West 01

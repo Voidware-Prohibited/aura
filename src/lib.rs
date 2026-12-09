@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 //! Auth context + route guards + theme/density persistence host.
 
 pub mod app;

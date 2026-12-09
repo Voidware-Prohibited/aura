@@ -38,6 +38,9 @@ async fn async_main() {
         default_first_paint_baseline_css, BASELINE_STYLESHEET_FILENAME, ROOT_THEME_SCOPE_ID,
     };
     use tower_http::services::ServeFile;
+    use authenticated_dashboard::server::batcher::AddressBatcher;
+    use authenticated_dashboard::server::scheduler::start_heartbeat_loop;
+
     simple_logger::init_with_level(log::Level::Info).expect("logger");
     any_spawner::Executor::init_tokio().expect("tokio executor");
 
@@ -52,10 +55,19 @@ async fn async_main() {
     let addr = leptos_options.site_addr;
     let routes = generate_route_list(App);
 
+
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
     let db = sea_orm::Database::connect(&db_url)
         .await
         .expect("Failed to connect to database");
+
+    // 1. Initialize batcher and spawn scheduler alongside your SeaORM `db` connection
+    let batcher = AddressBatcher::new();
+    tokio::spawn(start_heartbeat_loop(batcher.clone(), db.clone()));
+
+    // 2. Inject both into Leptos server function context inside your Axum router setup
+    let batcher_ctx = batcher.clone();
+    let db_ctx = db.clone();
 
     Migrator::up(&db, None)
         .await
@@ -98,6 +110,8 @@ async fn async_main() {
             routes,
             move || {
                 leptos::prelude::provide_context(db_for_routes.clone());
+                provide_context(batcher_ctx.clone());
+                provide_context(db_ctx.clone());
             },
             {
                 let leptos_options = leptos_options.clone();

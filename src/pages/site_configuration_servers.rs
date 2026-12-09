@@ -1,6 +1,6 @@
 use leptos::attr::value;
 use crate::server::site_config::{
-    get_site_config, save_site_config, HmacKeyItem, SaveSiteConfig, SiteConfigDto,
+    get_site_config, HmacKeyItem, SiteConfigDto,
 };
 use leptos::prelude::*;
 use leptos_fluent::tr;

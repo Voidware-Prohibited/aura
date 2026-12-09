@@ -7,12 +7,127 @@ pub struct HmacKeyItem {
     pub id: String,
     pub label: String,
     pub public_key: String,
+    pub added_on: String, // e.g., "2026-12-08 23:05 UTC" or ISO-8601
+    pub added_by: String, // User ID or username for `/users/{added_by}` links
+    pub note: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SiteConfigDto {
     pub site_name: String,
     pub hmac_keys: Vec<HmacKeyItem>,
+}
+
+#[server(AddBackendHmacKey, "/api")]
+pub async fn add_backend_hmac_key(
+    added_on: String,
+    added_by: String,
+    label: String,
+    public_key: String,
+    note: String,
+) -> Result<HmacKeyItem, ServerFnError> {
+    let label = label.trim().to_string();
+    let public_key = public_key.trim().to_string();
+
+    if label.is_empty() {
+        return Err(ServerFnError::new("Key label cannot be empty."));
+    }
+    if public_key.is_empty() {
+        return Err(ServerFnError::new("Backend HMAC public key is required."));
+    }
+
+    // 1. Insert into your SeaORM / database table here and get the generated ID
+    // let new_id = ...;
+    let new_id = uuid::Uuid::new_v4().to_string();
+
+    Ok(HmacKeyItem {
+        id: new_id,
+        label,
+        public_key,
+        added_on,
+        added_by,
+        note,
+    })
+}
+
+#[server(AddHmacKey, "/api")]
+pub async fn add_hmac_key(
+    caller_email: String,
+    added_on: String,
+    added_by: String,
+    label: String,
+    public_key: String,
+    note: String,
+) -> Result<HmacKeyItem, ServerFnError> {
+    require_role(&caller_email, Role::Moderator).await?;
+
+    let trimmed_label = label.trim().to_string();
+    let trimmed_key = public_key.trim().to_string();
+    let trimmed_note = note.trim().to_string();
+    let trimmed_added_by = if added_by.trim().is_empty() {
+        caller_email.trim().to_string()
+    } else {
+        added_by.trim().to_string()
+    };
+
+    if trimmed_label.is_empty() {
+        return Err(ServerFnError::new("Key label cannot be empty."));
+    }
+    if trimmed_key.is_empty() {
+        return Err(ServerFnError::new("Backend public key cannot be empty."));
+    }
+
+    use crate::entities::site_config::hmac_key;
+    use chrono::Utc;
+    use sea_orm::{ActiveModelTrait, DatabaseConnection, Set};
+
+    let db = expect_context::<DatabaseConnection>();
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = Utc::now();
+    let added_on_display = now.format("%b %d, %Y").to_string();
+
+    let active_key = hmac_key::ActiveModel {
+        id: Set(id.clone()),
+        label: Set(trimmed_label.clone()),
+        public_key: Set(trimmed_key.clone()),
+        added_on: Set(now.fixed_offset()),
+        added_by: Set(trimmed_added_by.clone()),
+        note: Set(trimmed_note.clone()),
+    };
+
+    active_key
+        .insert(&db)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(HmacKeyItem {
+        id,
+        label: trimmed_label,
+        public_key: trimmed_key,
+        added_on: added_on_display,
+        added_by: trimmed_added_by,
+        note: trimmed_note,
+    })
+}
+
+#[server(DeleteHmacKey, "/api")]
+pub async fn delete_hmac_key(
+    caller_email: String,
+    key_id: String,
+) -> Result<(), ServerFnError> {
+    require_role(&caller_email, Role::Moderator).await?;
+
+    use crate::entities::site_config::hmac_key;
+    use sea_orm::{DatabaseConnection, EntityTrait};
+
+    let db = expect_context::<DatabaseConnection>();
+
+    hmac_key::Entity::delete_by_id(key_id)
+        .exec(&db)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    Ok(())
 }
 
 #[server(GetSiteConfig, "/api")]
@@ -41,6 +156,9 @@ pub async fn get_site_config(caller_email: String) -> Result<SiteConfigDto, Serv
             id: k.id,
             label: k.label,
             public_key: k.public_key,
+            added_on: k.added_on.format("%b %d, %Y").to_string(),
+            added_by: k.added_by,
+            note: k.note,
         })
         .collect();
 
@@ -48,63 +166,6 @@ pub async fn get_site_config(caller_email: String) -> Result<SiteConfigDto, Serv
         site_name,
         hmac_keys: keys,
     })
-}
-
-#[server(SaveSiteConfig, "/api")]
-pub async fn save_site_config(
-    caller_email: String,
-    payload: SiteConfigDto,
-) -> Result<(), ServerFnError> {
-    require_role(&caller_email, Role::Moderator).await?;
-
-    use crate::entities::site_config::{db as settings, hmac_key};
-    use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set, TransactionTrait};
-
-    let db = expect_context::<DatabaseConnection>();
-    let txn = db.begin().await.map_err(|e| ServerFnError::new(e.to_string()))?;
-
-    // 1. Upsert General -> Site Name
-    if let Some(existing) = settings::Entity::find_by_id(1)
-        .one(&txn)
-        .await
-        .map_err(|e| ServerFnError::new(e.to_string()))?
-    {
-        let mut active: settings::ActiveModel = existing.into();
-        active.site_name = Set(payload.site_name);
-        active.update(&txn).await.map_err(|e| ServerFnError::new(e.to_string()))?;
-    } else {
-        let active = settings::ActiveModel {
-            id: Set(1),
-            site_name: Set(payload.site_name),
-        };
-        active.insert(&txn).await.map_err(|e| ServerFnError::new(e.to_string()))?;
-    }
-
-    // 2. Replace Secrets -> Public HMAC Keys array
-    hmac_key::Entity::delete_many()
-        .exec(&txn)
-        .await
-        .map_err(|e| ServerFnError::new(e.to_string()))?;
-
-    for item in payload.hmac_keys {
-        if item.label.trim().is_empty() && item.public_key.trim().is_empty() {
-            continue;
-        }
-        let id = if item.id.is_empty() {
-            uuid::Uuid::new_v4().to_string()
-        } else {
-            item.id
-        };
-        let active_key = hmac_key::ActiveModel {
-            id: Set(id),
-            label: Set(item.label.trim().to_string()),
-            public_key: Set(item.public_key.trim().to_string()),
-        };
-        active_key.insert(&txn).await.map_err(|e| ServerFnError::new(e.to_string()))?;
-    }
-
-    txn.commit().await.map_err(|e| ServerFnError::new(e.to_string()))?;
-    Ok(())
 }
 
 #[server(GetCurrentUserRole, "/api")]

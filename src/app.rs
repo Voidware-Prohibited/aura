@@ -30,6 +30,7 @@ use crate::pages::home::{HomeAuthenticated, HomePublic};
 use crate::pages::site_configuration_appearance::SiteConfigurationAppearance;
 use crate::pages::site_configuration_overview::SiteConfigurationOverview;
 use crate::pages::site_configuration_secrets::SiteConfigurationSecrets;
+use crate::pages::site_configuration_secrets_add_hmac::AddHmac;
 use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServer};
 use crate::pages::user_prefs::UserPrefs;
 use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
@@ -203,7 +204,18 @@ pub fn App() -> impl IntoView {
                                                         // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
                                                     </ParentRoute>
                                                     <Route path=StaticSegment("appearance") view=SiteConfigurationAppearance/>
-                                                    <Route path=StaticSegment("secrets") view=SiteConfigurationSecrets/>
+
+                                                    <ParentRoute path=StaticSegment("secrets") view=leptos_router::nested_router::Outlet>
+                                                        <Route path=StaticSegment("") view=SiteConfigurationSecrets/>
+                                                        <ParentRoute path=StaticSegment("tokens") view=leptos_router::nested_router::Outlet>
+                                                            <Route path=StaticSegment("") view=SiteConfigurationSecrets/>
+                                                            <Route path=StaticSegment("new") view=SiteConfigurationSecrets/>
+                                                        </ParentRoute>
+                                                        <ParentRoute path=StaticSegment("keys") view=leptos_router::nested_router::Outlet>
+                                                            <Route path=StaticSegment("") view=SiteConfigurationSecrets/>
+                                                            <Route path=StaticSegment("new") view=AddHmac/>
+                                                        </ParentRoute>
+                                                    </ParentRoute>
                                                     // <Route path=StaticSegment("") view=crate::pages::site_config::SiteConfigPage/>
                                                     <Route path=StaticSegment("webhooks") view=UserPrefs/>
                                                 </ParentRoute>

@@ -2,6 +2,7 @@
 
 mod m20261124_000001_create_site_config;
 mod m20261124_000002_create_users;
+pub mod m20261207_000001_create_heartbeat_schedules;
 
 pub struct Migrator;
 

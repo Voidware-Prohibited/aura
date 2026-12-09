@@ -4,3 +4,7 @@ pub mod auth;
 pub mod oauth;
 #[cfg(feature = "ssr")]
 pub mod bootstrap;
+#[cfg(feature = "ssr")]
+pub mod batcher;
+#[cfg(feature = "ssr")]
+pub mod scheduler;

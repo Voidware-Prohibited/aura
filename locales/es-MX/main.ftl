@@ -30,25 +30,29 @@ nav-regions = Regiones
 nav-us-west = EE. UU. Oeste
 nav-eu-central = Europa Central
 nav-open-menu = Abrir menú de navegación
+nav-site-config = Site Config
 nav-login = Iniciar sesión
+
+title-config-secrets-api-tokens = API Tokens
+title-config-secrets-hmac-keys = HMAC Keys
+
+button-save = Guardar
+button-cancel = Cancelar
+button-delete = Delete
+button-config-secrets-new-api-token = New API Token
+button-config-secrets-new-hmac-key = New HMAC Key
 user-prefs-page-title = Preferencias
 user-prefs-appearance-title = Appearance
-nav-site-config = Site Config
-config-page-title = Site Configuration
 config-general-heading = General
 config-theme-heading = Thema
-
 input-save = Guardar
 input-cancel = Cancelar
-
 config-brand-icon-heading = Icon
 config-brand-primary-color-heading = Color Primario
 config-brand-secondary-color-heading = Color Secundario
 config-brand-background-color-heading = Color de Fondo
 config-brand-background-image-heading = Imagen de Fondo
-
 config-theme-surface-style = Estilo de Superficie
-
 config-site-name-label = Site Name
 config-site-name-placeholder = Enter your site name
 config-secrets-heading = Secrets
@@ -61,8 +65,6 @@ config-save-btn = Save Configuration
 config-saving-btn = Saving...
 config-saved-msg = Configuration saved successfully.
 config-unauthorized = You must be logged in as a member to view this page.
-
 ui-button-copy-tooltip = Copiado al clipboard
 ui-button-copy-tooltip-post = Copiado
-
 region-name-na-west = North America West 01
