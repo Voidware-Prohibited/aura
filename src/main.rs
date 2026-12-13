@@ -1,6 +1,6 @@
 //! Boot Axum + Leptos for the authenticated-dashboard host.
 
-use authenticated_dashboard::{shell, App};
+use aura::{shell, App};
 use axum::routing::get;
 use axum::Router;
 use leptos::config::get_configuration;
@@ -38,8 +38,8 @@ async fn async_main() {
         default_first_paint_baseline_css, BASELINE_STYLESHEET_FILENAME, ROOT_THEME_SCOPE_ID,
     };
     use tower_http::services::ServeFile;
-    use authenticated_dashboard::server::batcher::AddressBatcher;
-    use authenticated_dashboard::server::scheduler::start_heartbeat_loop;
+    use aura::server::batcher::AddressBatcher;
+    use aura::server::scheduler::start_heartbeat_loop;
 
     simple_logger::init_with_level(log::Level::Info).expect("logger");
     any_spawner::Executor::init_tokio().expect("tokio executor");
@@ -73,7 +73,7 @@ async fn async_main() {
         .await
         .expect("Failed to run database migrations");
 
-    authenticated_dashboard::server::bootstrap::init_admin_bootstrap(&db).await;
+    aura::server::bootstrap::init_admin_bootstrap(&db).await;
 
     let db_for_routes = db.clone();
     let db_for_server_fns = db.clone();
@@ -83,11 +83,11 @@ async fn async_main() {
     let fonts_dir = site_root.join("fonts");
     let public_dir = site_root.join("public");
 
-    let main_css_path = format!("{}/pkg/authenticated-dashboard.css", leptos_options.site_root);
+    let main_css_path = format!("{}/pkg/aura.css", leptos_options.site_root);
     let db_fallback = db.clone();
 
     let app = Router::new()
-        .merge(authenticated_dashboard::server::oauth::oauth_routes(db.clone()))
+        .merge(aura::server::oauth::oauth_routes(db.clone()))
         .route(
             "/api/{*fn_name}",
             axum::routing::any(move |req| {

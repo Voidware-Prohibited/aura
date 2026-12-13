@@ -8,13 +8,13 @@
 
 ```bash
 # cargo install cargo-leptos   # once
-export LEPTOS_OUTPUT_NAME=authenticated-dashboard
+export LEPTOS_OUTPUT_NAME=aura
 ```
 
 ## Run
 
 ```bash
-cargo leptos watch --split --project authenticated-dashboard
+cargo leptos watch --split --project aura
 ```
 
 Open <http://127.0.0.1:3031/>:
@@ -26,7 +26,7 @@ Open <http://127.0.0.1:3031/>:
 Compile-check:
 
 ```bash
-cargo check -p authenticated-dashboard --features ssr
+cargo check -p aura --features ssr
 ```
 
 **Open first:** [`src/app.rs`](src/app.rs) → [`src/theme_prefs.rs`](src/theme_prefs.rs)

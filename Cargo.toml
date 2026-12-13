@@ -1,9 +1,9 @@
 [package]
-name = "authenticated-dashboard"
+name = "aura"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Orbital auth context, route guards, and theme/density teaching host"
+description = "Aspira Component and Anima API Front End"
 
 [workspace]
 
@@ -119,10 +119,10 @@ ssr = [
 ]
 
 [[workspace.metadata.leptos]]
-name = "authenticated-dashboard"
-bin-package = "authenticated-dashboard"
-lib-package = "authenticated-dashboard"
-output-name = "authenticated-dashboard"
+name = "aura"
+bin-package = "aura"
+lib-package = "aura"
+output-name = "aura"
 site-root = "target/site"
 site-pkg-dir = "pkg"
 style-file = "style/main.scss"
@@ -135,7 +135,7 @@ lib-features = ["hydrate"]
 disable-erase-components = true
 
 [[bin]]
-name = "authenticated-dashboard"
+name = "aura"
 path = "src/main.rs"
 required-features = ["ssr"]
 

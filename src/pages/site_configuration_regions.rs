@@ -204,36 +204,164 @@ fn DeleteRegionModal(
 }
 
 #[component]
+pub fn SiteConfigurationServerViewRegion(
+    region: RwSignal<Option<RegionListItem>>,
+    on_edit: Callback<i32>,
+    on_delete: Callback<RegionListItem>,
+) -> AnyView {
+    view! {
+        <Show when=move || region.get().is_some()>
+            {move || {
+                region.get().map(|item| {
+                    let region_id = item.id;
+                    let item_for_delete = item.clone();
+                    let display_name = item
+                        .fallback_display_name
+                        .clone()
+                        .unwrap_or_else(|| item.display_name_key.clone());
+                    let badge_style = format!(
+                        "display: inline-block; border-radius: 6px; background-color: {}; color: white; padding: 4px 10px; font-weight: 600;",
+                        item.color
+                    );
+                    let locales_text = if item.locales.is_empty() {
+                        "-".to_string()
+                    } else {
+                        item.locales.join(", ")
+                    };
+                    let flags_text = if item.additional_flags.is_empty() {
+                        "-".to_string()
+                    } else {
+                        item.additional_flags
+                            .iter()
+                            .map(|code| format!("{} {code}", alpha2_to_flag_emoji(code)))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    };
+
+                    view! {
+                        <Dialog open=true>
+                            <DialogSurface>
+                                <DialogBody>
+                                    <DialogTitle>
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <span style=badge_style>{item.short_code.clone()}</span>
+                                            <span>{display_name}</span>
+                                        </div>
+                                    </DialogTitle>
+                                    <DialogContent>
+                                        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
+                                            <div>
+                                                <strong>"Fluent Key: "</strong>
+                                                <span>{item.display_name_key.clone()}</span>
+                                            </div>
+                                            <div>
+                                                <strong>"Cities: "</strong>
+                                                <span>
+                                                    {item
+                                                        .cities
+                                                        .iter()
+                                                        .map(|c| {
+                                                            let flag = alpha2_to_flag_emoji(&c.country_alpha2_code);
+                                                            format!("{flag} {} ({})", c.display_name, c.iata_code)
+                                                        })
+                                                        .collect::<Vec<_>>()
+                                                        .join(", ")}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <strong>"Physical Location: "</strong>
+                                                <span>{item.physical_location.clone().unwrap_or_else(|| "-".to_string())}</span>
+                                            </div>
+                                            <div>
+                                                <strong>"Locales: "</strong>
+                                                <span>{locales_text}</span>
+                                            </div>
+                                            <div>
+                                                <strong>"Additional Flags: "</strong>
+                                                <span>{flags_text}</span>
+                                            </div>
+                                            <div>
+                                                <strong>"Compliance: "</strong>
+                                                <span>{item.compliance.clone().unwrap_or_else(|| "None".to_string())}</span>
+                                            </div>
+                                            <div>
+                                                <strong>"Notes: "</strong>
+                                                <span>{item.notes.clone().unwrap_or_else(|| "-".to_string())}</span>
+                                            </div>
+                                        </div>
+                                    </DialogContent>
+                                    <DialogActions>
+                                        <span on:click=move |_| region.set(None)>
+                                            <Button appearance=ButtonAppearance::Secondary>
+                                                "Close"
+                                            </Button>
+                                        </span>
+                                        <span on:click=move |_| {
+                                            region.set(None);
+                                            on_edit.run(region_id);
+                                        }>
+                                            <Button appearance=ButtonAppearance::Secondary>
+                                                "Edit"
+                                            </Button>
+                                        </span>
+                                        <span on:click=move |_| {
+                                            region.set(None);
+                                            on_delete.run(item_for_delete.clone());
+                                        }>
+                                            <Button appearance=ButtonAppearance::Primary>
+                                                "Delete"
+                                            </Button>
+                                        </span>
+                                    </DialogActions>
+                                </DialogBody>
+                            </DialogSurface>
+                        </Dialog>
+                    }
+                })
+            }}
+        </Show>
+    }
+        .into_any()
+}
+
+
+#[component]
 fn RegionTableRow(
     region: RegionListItem,
+    on_view: Callback<RegionListItem>,
     on_edit: Callback<i32>,
     on_delete: Callback<RegionListItem>,
 ) -> AnyView {
     let region_id = region.id;
     let edit_href_code = format!("/config/editregion/{region_id}");
     let edit_href_name = format!("/config/editregion/{region_id}");
+    let region_for_view_code = region.clone();
+    let region_for_view_name = region.clone();
     let region_for_delete = region.clone();
     let display_name = region
         .fallback_display_name
         .clone()
         .unwrap_or_else(|| region.display_name_key.clone());
     let badge_style = format!(
-        "display: inline-block; border-radius: 6px; background-color: {}; color: white; padding: 4px 8px; font-weight: 600;",
+        "display: inline-block; border-radius: 6px; background-color: {}; color: white; padding: 4px 8px; font-weight: 600; cursor: pointer;",
         region.color
     );
 
     view! {
         <TableRow>
             <TableCell>
-                <a href=edit_href_code.clone() style="text-decoration: none;">
-                    <span style=badge_style>{region.short_code.clone()}</span>
-                </a>
+                <span style=badge_style
+                    on:click=move |_| on_view.run(region_for_view_code.clone())
+                >{region.short_code.clone()}</span>
             </TableCell>
             <TableCell>
                 <div style="display: flex; flex-direction: column;">
-                    <a href=edit_href_name style="text-decoration: none; color: inherit;">
-                        <strong>{display_name}</strong>
-                    </a>
+                    <span
+                        style="cursor: pointer; font-weight: 600;"
+                        on:click=move |_| on_view.run(region_for_view_name.clone())
+                    >
+                        {display_name}
+                    </span>
                     <Caption2>{region.display_name_key.clone()}</Caption2>
                 </div>
             </TableCell>
@@ -292,6 +420,14 @@ pub enum RegionSortCol {
 #[component]
 pub fn SiteConfigurationServersRegions() -> AnyView {
     let auth = expect_context::<AuthContext>();
+    use_page_title(tr!("site-configuration-overview"));
+    use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
+
+    Effect::new(move |_| {
+        use_page_title(tr!("site-configuration-overview"));
+        use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
+    });
+
     let navigate = StoredValue::new(use_navigate());
 
     let caller_email = move || match auth.session().get() {
@@ -309,6 +445,7 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
     let sort_asc = RwSignal::new(true);
     let page = RwSignal::new(1usize);
     let page_size = 10usize;
+    let region_to_view = RwSignal::new(Option::<RegionListItem>::None);
     let region_to_delete = RwSignal::new(Option::<RegionListItem>::None);
 
     Effect::new(move |_| {
@@ -328,8 +465,12 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
     };
 
     let on_edit = Callback::new(move |id: i32| {
-        let path = format!("/config/servers/regions/edit/{id}");
+        let path = format!("/config/editregion/{id}");
         navigate.with_value(|nav| nav(&path, Default::default()));
+    });
+
+    let on_view_prompt = Callback::new(move |item: RegionListItem| {
+        region_to_view.set(Some(item));
     });
 
     let on_delete_prompt = Callback::new(move |item: RegionListItem| {
@@ -352,8 +493,10 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
 
                     <Text block=true>"A One or Two Line Description of this section and its elements"</Text>
 
-                    <a href="/config/importregions/" class="link-pseudobutton secondary align-self-end"><Icon icon=icondata::BiImportRegular class="link-pseudobutton-icon"/>"Import Regions"</a>
-                    <a href="/config/addregion/" class="link-pseudobutton secondary align-self-end"><Icon icon=icondata::AiPlusOutlined class="link-pseudobutton-icon"/>"Add Region"</a>
+                    <div class="align-self-end" style="display: flex; gap: 16px; margin: 16px 0;">
+                        <a href="/config/importregions/" class="link-pseudobutton secondary"><Icon icon=icondata::BiImportRegular class="link-pseudobutton-icon"/>"Import Regions"</a>
+                        <a href="/config/addregion/" class="link-pseudobutton secondary"><Icon icon=icondata::AiPlusOutlined class="link-pseudobutton-icon"/>"Add Region"</a>
+                    </div>
 
                     <div style="display: flex; gap: 12px; align-items: center;">
                         <Input
@@ -459,6 +602,7 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
                                                         view! {
                                                                                                                         <RegionTableRow
                                                                 region=item
+                                                                on_view=on_view_prompt
                                                                 on_edit=on_edit
                                                                 on_delete=on_delete_prompt
                                                             />
@@ -479,12 +623,16 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
                                                 </span>
                                             </div>
                                         </div>
+                                    </div>
 
-                                        <h3 class="text-lg font-semibold">"Compliance"</h3>
-                                        <Divider/>
-                                        <Text block=true>"A One or Two Line Description of this section and its elements"</Text>
-                                        <a href="/config/importregions/" class="link-pseudobutton secondary align-self-end"><Icon icon=icondata::BiImportRegular class="link-pseudobutton-icon"/>"Import Regions"</a>
-                                        <a href="/config/addregion/" class="link-pseudobutton secondary align-self-end"><Icon icon=icondata::AiPlusOutlined class="link-pseudobutton-icon"/>"Add Region"</a>
+                                    <h3 class="text-lg font-semibold">"Compliance"</h3>
+                                    <Divider/>
+
+                                    <Text block=true>"A One or Two Line Description of this section and its elements"</Text>
+
+                                    <div class="align-self-end" style="display: flex; gap: 16px; margin: 16px 0;">
+                                        <a href="/config/importregions/" class="link-pseudobutton secondary"><Icon icon=icondata::BiImportRegular class="link-pseudobutton-icon"/>"Import Regions"</a>
+                                        <a href="/config/addregion/" class="link-pseudobutton secondary"><Icon icon=icondata::AiPlusOutlined class="link-pseudobutton-icon"/>"Add Region"</a>
                                     </div>
                                 }
                                 .into_any()
@@ -494,6 +642,12 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
                     </Suspense>
                 </div>
             </Material>
+
+            <SiteConfigurationServerViewRegion
+                region=region_to_view
+                on_edit=on_edit
+                on_delete=on_delete_prompt
+            />
 
             <DeleteRegionModal
                 target=region_to_delete
@@ -508,6 +662,13 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
 pub fn SiteConfigurationServersAddRegion() -> AnyView {
     let auth = expect_context::<AuthContext>();
     let session = auth.session();
+    use_page_title(tr!("nav-site-configuration-regions-add-region"));
+    use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
+
+    Effect::new(move |_| {
+        use_page_title(tr!("nav-site-configuration-regions-add-region"));
+        use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
+    });
     let navigate = StoredValue::new(use_navigate());
 
     let caller_email = move || match session.get() {
@@ -553,7 +714,7 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
             if let Some(res) = create_action.value().get() {
                 match res {
                     Ok(_) => {
-                        navigate.with_value(|nav| nav("/config/servers", Default::default()));
+                        navigate.with_value(|nav| nav("/config/regions", Default::default()));
                     }
                     Err(e) => {
                         validation_error.set(Some(e.to_string()));
@@ -563,17 +724,8 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
         });
     }
 
-    use_page_title(tr!("site-configuration-overview"));
-    use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
-
-    Effect::new(move |_| {
-        use_page_title(tr!("site-configuration-overview"));
-        use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
-    });
-
-
     use leptos::wasm_bindgen::JsCast;
-    use leptos::web_sys::{Element, HtmlInputElement};
+
 
     let on_save = move || {
         if pending.get() {
@@ -1030,7 +1182,7 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
             if let Some(res) = update_action.value().get() {
                 match res {
                     Ok(_) => {
-                        navigate.with_value(|nav| nav("/config/servers", Default::default()));
+                        navigate.with_value(|nav| nav("/config/regions", Default::default()));
                     }
                     Err(e) => {
                         validation_error.set(Some(e.to_string()));
@@ -1069,7 +1221,7 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
     Effect::new(move |_| {
         if let Some(res) = update_action.value().get() {
             match res {
-                Ok(_) => navigate.with_value(|nav| nav("/config/servers", Default::default())),
+                Ok(_) => navigate.with_value(|nav| nav("/config/regions", Default::default())),
                 Err(e) => validation_error.set(Some(e.to_string())),
             }
         }
@@ -1085,7 +1237,7 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
 
 
     use leptos::wasm_bindgen::JsCast;
-    use leptos::web_sys::{Element, HtmlInputElement};
+
 
     let on_save = move || {
         if pending.get() {
