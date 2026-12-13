@@ -1,13 +1,12 @@
-﻿use leptos::attr::value;
+﻿use crate::app::{use_app_bar_section, use_page_title};
 use crate::server::site_config::{
-    get_site_config, HmacKeyItem, SiteConfigDto,
+    get_site_config, HmacKeyItem,
 };
 use leptos::prelude::*;
 use leptos_fluent::tr;
-use orbital::{AuthContext, AuthSession};
-use orbital::components::{Button, ButtonAppearance, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Icon, Input, InputAppearance, InputBind, InputRule, Link, Material, Select, Text, TextTag, TextWeight};
+use orbital::components::{Button, ButtonAppearance, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Icon, Link, Material, Text, TextTag, TextWeight};
 use orbital::primitives::Divider;
-use crate::app::{use_app_bar_section, use_page_title};
+use orbital::{AuthContext, AuthSession};
 
 #[component]
 pub fn ApiTokenEntry() -> impl IntoView {
@@ -50,9 +49,7 @@ pub fn KeyEntry(
     let pending = delete_action.pending();
 
     let key_id_for_effect = key.id.clone();
-    let key_id_for_submit = key.id.clone();
     let key_label = StoredValue::new(key.label.clone());
-    // let caller_email = StoredValue::new(caller_email);
     let key_id_for_submit = StoredValue::new(key.id.clone());
 
     // Remove the key from local UI state after the database deletion succeeds
@@ -235,10 +232,6 @@ pub fn SiteConfigurationSecrets() -> impl IntoView {
             }
         }
     });
-
-    let value = RwSignal::new(String::new());
-    let general_site_name_value = RwSignal::new(String::new());
-    let theme_default_mode_value = RwSignal::new(String::new());
 
     use_page_title(tr!("site-configuration-overview"));
     use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));

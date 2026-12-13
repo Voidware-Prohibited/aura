@@ -8,3 +8,4 @@ pub mod bootstrap;
 pub mod batcher;
 #[cfg(feature = "ssr")]
 pub mod scheduler;
+pub mod regions;

@@ -28,10 +28,51 @@ body, main {
 	--orb-color-palette-blue-border-strong: #9ebad9;
 }
 
+.position-absolute {
+	position: absolute !important;
+}
+
+.flex-grow-1 {
+	flex-grow: 1;
+}
+
+.left-0 {
+	left: 0 !important;
+}
+.bottom-0 {
+	bottom: 0 !important;
+}
+
 .validation {
 	&.green, &.valid {
 		color: var(--orb-color-palette-green-fg-strong);
 	}
+	&.red, &.invalid {
+		color: var(--orb-color-palette-red-fg-strong);
+	}
+	&.yellow, &.pending {
+		color: #ffdd4a;
+	}
+}
+
+.tag-large{
+	font-size: 24px;
+	font-weight: 500;
+}
+
+.icon-xl {
+	height: 64px;
+	width: 64px;
+}
+
+.icon-xxl {
+	height: 96px;
+	width: 96px;
+}
+
+.centered-box-container {
+	display: flex;
+	flex-grow: 1;
 }
 
 .content-flex-container {
@@ -331,6 +372,10 @@ body, main {
 		display: block;
 		margin-right: 8px;
 	}
+}
+
+.align-self-end {
+	align-self: end;
 }
 
 .aura-user-menu-button {

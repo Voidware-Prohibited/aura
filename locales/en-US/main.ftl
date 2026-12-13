@@ -68,4 +68,10 @@ config-saved-msg = Configuration saved successfully.
 config-unauthorized = You must be logged in as a member to view this page.
 ui-button-copy-tooltip = Copy to clipboard
 ui-button-copy-tooltip-post = Copied
-region-name-na-west = North America West 01
+region-na-west01 = North America West 01
+region-eu-uk01 = UK 01
+region-eu-west02 = Europe West 02
+region-eu-asia01 = Asia 01
+region-eu-asia02 = Asia 02
+
+auth-login-submit = Test

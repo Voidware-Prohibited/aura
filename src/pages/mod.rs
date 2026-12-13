@@ -11,3 +11,4 @@ pub mod home;
 pub mod errors;
 pub mod site_configuration_servers;
 pub mod site_configuration_secrets_add_hmac;
+pub mod site_configuration_regions;

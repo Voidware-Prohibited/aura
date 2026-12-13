@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use leptos_fluent::{leptos_fluent, move_tr, tr, I18n};
 use leptos_meta::*;
 use leptos_router::components::{ParentRoute, Route, Router, Routes};
-use leptos_router::StaticSegment;
+use leptos_router::{path, StaticSegment};
 use orbital::components::{AppBar, AppBarLeading, AppBarMaterial, AppBarPosition, AppBarTrailing, Button, ButtonAppearance, Card, CardContent, CardHeader, CardHeaderDescription, Flex, FlexAlign, FlexGap, Icon, MaterialCorners, MaterialElevation, MaterialVariant, Subtitle1, Title3};
 use orbital::routes::RequireAuthenticated;
 use orbital::{
@@ -29,9 +29,10 @@ use crate::pages::errors::Error404;
 use crate::pages::home::{HomeAuthenticated, HomePublic};
 use crate::pages::site_configuration_appearance::SiteConfigurationAppearance;
 use crate::pages::site_configuration_overview::SiteConfigurationOverview;
+use crate::pages::site_configuration_regions::{SiteConfigurationServersAddRegion, SiteConfigurationServersEditRegion, SiteConfigurationServersRegions};
 use crate::pages::site_configuration_secrets::SiteConfigurationSecrets;
 use crate::pages::site_configuration_secrets_add_hmac::AddHmac;
-use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServer};
+use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServer, SiteConfigurationServersAddServerKey, SiteConfigurationServersAddServerSuccess, SiteConfigurationServersNewCluster};
 use crate::pages::user_prefs::UserPrefs;
 use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
@@ -200,9 +201,15 @@ pub fn App() -> impl IntoView {
                                                     <ParentRoute path=StaticSegment("servers") view=leptos_router::nested_router::Outlet>
                                                         <Route path=StaticSegment("") view=SiteConfigurationServers/>
                                                         <Route path=StaticSegment("add") view=SiteConfigurationServersAddServer/>
+                                                        <Route path=StaticSegment("addkey") view=SiteConfigurationServersAddServerKey/>
+                                                        <Route path=StaticSegment("success") view=SiteConfigurationServersAddServerSuccess/>
                                                         <Route path=StaticSegment("import") view=SiteConfigurationServersAddServer/>
+                                                        <Route path=StaticSegment("newcluster") view=SiteConfigurationServersNewCluster/>
                                                         // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
                                                     </ParentRoute>
+                                                    <Route path=StaticSegment("regions") view=SiteConfigurationServersRegions/>
+                                                    <Route path=StaticSegment("addregion") view=SiteConfigurationServersAddRegion/>
+                                                    <Route path=path!("editregion/:id") view=SiteConfigurationServersEditRegion/>
                                                     <Route path=StaticSegment("appearance") view=SiteConfigurationAppearance/>
 
                                                     <ParentRoute path=StaticSegment("secrets") view=leptos_router::nested_router::Outlet>

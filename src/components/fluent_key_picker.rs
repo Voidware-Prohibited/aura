@@ -1,7 +1,6 @@
 ﻿use leptos::prelude::*;
 use leptos_fluent::I18n;
-use orbital::components::{Badge, BadgeAppearance, Card, CardContent, CardHeader, Combobox, ComboboxAppearance, ComboboxBind, ComboboxOption, Field, Flex, FlexAlign, FlexGap, Stack, StackConfig, Subtitle2, Text};
-use orbital::components::TextTag::Label;
+use orbital::components::{Badge, BadgeAppearance, Caption1, Caption2, Card, CardContent, CardHeader, Combobox, ComboboxAppearance, ComboboxBind, ComboboxOption, Field, Flex, FlexAlign, FlexGap, Stack, StackConfig, Text};
 
 /// Replace with your keys or `include!(concat!(env!("OUT_DIR"), "/fluent_keys.rs"));`
 const FLUENT_KEYS: &[&str] = &[
@@ -12,6 +11,11 @@ const FLUENT_KEYS: &[&str] = &[
     "settings-language-label",
     "common-save",
     "common-cancel",
+    "region-na-west01",
+    "region-eu-uk01",
+    "region-eu-west02",
+    "region-eu-asia01",
+    "region-eu-asia02",
 ];
 
 #[component]
@@ -19,11 +23,18 @@ pub fn FluentKeyPicker(
     /// Prefix or namespace to restrict keys (e.g., "auth-" or "settings-")
     #[prop(into, default = String::new())]
     prefix: String,
+    #[prop(optional, into)]
+    class: MaybeProp<String>,
+    #[prop(optional, into)]
+    required: Signal<bool>,
+    #[prop(optional)]
+    value: Option<RwSignal<String>>,
 ) -> impl IntoView {
     let i18n = expect_context::<I18n>();
 
     // Holds the current Combobox input / selected value
-    let selected_key = RwSignal::new(String::new());
+    //let selected_key = RwSignal::new(String::new());
+    let selected_key = value.unwrap_or_else(|| RwSignal::new(String::new()));
 
     // Pre-filter keys belonging to the requested prefix/namespace
     let namespaced_keys: Vec<&'static str> = FLUENT_KEYS
@@ -58,61 +69,68 @@ pub fn FluentKeyPicker(
         format!("Fluent Key ({prefix}*)")
     };
 
+    let sync_fluent_key = move |ev: leptos::ev::Event| {
+        use leptos::wasm_bindgen::JsCast;
+        if let Some(target) = ev.current_target().and_then(|t| t.dyn_into::<leptos::web_sys::Element>().ok()) {
+            if let Ok(Some(input)) = target.query_selector("input") {
+                if let Ok(html_input) = input.dyn_into::<leptos::web_sys::HtmlInputElement>() {
+                    selected_key.set(html_input.value());
+                }
+            }
+        }
+    };
+
     view! {
-        <Stack config=StackConfig::vertical(FlexGap::Medium)>
-            <Field label={label_text}>
-                <Combobox
-                    bind=ComboboxBind {
-                    value: selected_key.into(),
-                    ..Default::default()
-                    }
-                    appearance=ComboboxAppearance {
-                        placeholder: "Select or filter a translation key...".into(),
-                        ..Default::default()
-                    }
-                >
-                    <For
-                        each=move || filtered_keys.get()
-                        key=|k| *k
-                        children=move |k| {
-                            view! {
-                                <ComboboxOption value=k text=k />
+        <Stack config=StackConfig::vertical(FlexGap::Medium) class={class}>
+            <Field label={label_text} required={required} class="flex-grow-1">
+                    <Caption2>"Select the Localized key for this text."</Caption2>
+                    <div style="display: inline-flex; gap: 16px; align-items: center;" on:input=move |ev| sync_fluent_key(ev.into())
+                        on:click=move |ev| sync_fluent_key(ev.into())
+                        on:focusout=move |ev| sync_fluent_key(ev.into())
+                    >
+                        <Combobox  class="flex-grow-1"
+                            bind=ComboboxBind {
+                            value: selected_key.into(),
+                            ..Default::default()
                             }
-                        }
-                    />
-                </Combobox>
+                            appearance=ComboboxAppearance { clearable: true,
+                                placeholder: "Select or filter a translation key...".into(),
+                                ..Default::default()
+                            }
+                        >
+                            <For
+                                each=move || filtered_keys.get()
+                                key=|k| *k
+                                children=move |k| {
+                                    view! {
+                                        <ComboboxOption value=k text=k />
+                                    }
+                                }
+                            />
+                        </Combobox>
+                        <Badge appearance=BadgeAppearance::Filled>
+                                {move || i18n.language.get().id}
+                        </Badge>
+                </div>
             </Field>
 
             // Preview card for the currently active language
-            <Card>
-                <CardHeader>
-                    <Flex align=FlexAlign::Center gap=FlexGap::Small>
-                        <Subtitle2>"Current Language Preview"</Subtitle2>
-                        <Badge appearance=BadgeAppearance::Filled>
-                            {move || i18n.language.get().id}
-                        </Badge>
-                    </Flex>
-                </CardHeader>
-                <CardContent>
-                    {move || match valid_selected_key.get() {
-                        Some(key) => {
-                            // `i18n.tr(key)` automatically tracks `i18n.language.get()`
-                            let translated = i18n.tr(key);
-                            view! {
-                                <Stack config=StackConfig::vertical(FlexGap::Small)>
-                                    <Text>{format!("Key: {key}")}</Text>
-                                    <Text>{translated}</Text>
-                                </Stack>
-                            }
-                            .into_any()
-                        }
-                        None => view! {
-                            <Text>"Choose a valid key from the list above to preview its translation."</Text>
-                        }
-                        .into_any(),
-                    }}
-                </CardContent>
-            </Card>
+            {move || match valid_selected_key.get() {
+                Some(key) => {
+                    // `i18n.tr(key)` automatically tracks `i18n.language.get()`
+                    let translated = i18n.tr(key);
+                    view! {
+                        <Stack config=StackConfig::vertical(FlexGap::Small)>
+                            <Caption1>{translated}</Caption1>
+                        </Stack>
+                    }
+                    .into_any()
+                }
+                None => view! {
+                    <Caption1>"Choose a valid key from the list above to preview its translation."</Caption1>
+                }
+                .into_any(),
+            }}
         </Stack>
     }
 }

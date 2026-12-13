@@ -321,6 +321,11 @@ pub fn ServerSettingsNav() -> AnyView {
                     href: "/config/mods/",
                     icon: icondata::BiPackageRegular,
                 },
+                NavLinkSpec {
+                    label: "Regions",
+                    href: "/config/regions/",
+                    icon: icondata::BiMapAltRegular,
+                },
             ],
         },
         NavSectionSpec {
@@ -440,6 +445,11 @@ pub fn ServerSettingsNav() -> AnyView {
             heading: "System",
             icon: Option::from(icondata::FaGearsSolid),
             items: vec![
+                NavLinkSpec {
+                    label: "Updates",
+                    href: "/config/updates/",
+                    icon: icondata::ImStatsBars,
+                },
                 NavLinkSpec {
                     label: "Statistics",
                     href: "/config/stats/",
