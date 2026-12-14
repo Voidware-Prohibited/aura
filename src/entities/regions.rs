@@ -1,21 +1,5 @@
 ﻿use serde::{Deserialize, Serialize};
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CityOption {
-    pub id: i32,
-    pub iata_code: String,
-    pub display_name: String,
-    pub country_alpha2_code: String,
-    pub map_x: f64,
-    pub map_y: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct FlagOption {
-    pub id: i32,
-    pub country_alpha2_code: String,
-    pub display_name: String,
-}
+pub(crate) use crate::models::regions::{CityOption, FlagOption};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RegionFormOptions {
@@ -58,6 +42,22 @@ pub struct RegionListItem {
     pub compliance: Option<String>,
     pub notes: Option<String>,
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RegionEditData {
+    pub id: i32,
+    pub short_code: String,
+    pub display_name_key: String,
+    pub fallback_display_name: Option<String>,
+    pub locales: Vec<String>,
+    pub color: String,
+    pub city_ids: Vec<i32>,
+    pub physical_location: Option<String>,
+    pub additional_flags: Vec<String>,
+    pub compliance: Option<String>,
+    pub notes: Option<String>,
+}
+
 
 #[cfg(feature = "ssr")]
 pub mod ssr_entities {
@@ -143,19 +143,4 @@ pub mod ssr_entities {
         pub enum Relation {}
         impl ActiveModelBehavior for ActiveModel {}
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct RegionEditData {
-    pub id: i32,
-    pub short_code: String,
-    pub display_name_key: String,
-    pub fallback_display_name: Option<String>,
-    pub locales: Vec<String>,
-    pub color: String,
-    pub city_ids: Vec<i32>,
-    pub physical_location: Option<String>,
-    pub additional_flags: Vec<String>,
-    pub compliance: Option<String>,
-    pub notes: Option<String>,
 }

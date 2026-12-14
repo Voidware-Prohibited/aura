@@ -28,3 +28,5 @@ pub mod status_list_entry;
 pub mod site_configuration_overview_environment;
 pub mod server_environment;
 pub mod address_scheduler;
+pub mod flags_bar;
+pub mod locales_bar;

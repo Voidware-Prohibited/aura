@@ -8,42 +8,18 @@ use orbital::components::{Button, Caption2, Combobox, ComboboxAppearance, Combob
 use orbital_base_components::{ButtonAppearance, ComboboxSize};
 use serde::{Deserialize, Serialize};
 use crate::app::{use_app_bar_section, use_page_title};
+use crate::components::flags_bar::FlagsBar;
 use crate::components::fluent_key_picker::FluentKeyPicker;
+use crate::components::locales_bar::LocalesBar;
 use crate::entities::regions::{CreateRegionInput, RegionListItem};
+use crate::models::regions::{alpha2_to_flag_emoji, resolve_selected_flags, CityOption, FlagOption};
 use crate::server::regions::{get_region_by_id, get_regions, DeleteRegion, UpdateRegion};
 use crate::server::site_config::get_site_config;
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CityOption {
-    pub id: i32,
-    pub iata_code: String,
-    pub display_name: String,
-    pub country_alpha2_code: String,
-    pub map_x: f64,
-    pub map_y: f64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct FlagOption {
-    pub id: i32,
-    pub country_alpha2_code: String,
-    pub display_name: String,
-}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RegionFormOptions {
     pub cities: Vec<CityOption>,
     pub flags: Vec<FlagOption>,
-}
-
-
-
-fn alpha2_to_flag_emoji(code: &str) -> String {
-    code.to_uppercase()
-        .chars()
-        .filter(|c| c.is_ascii_alphabetic())
-        .filter_map(|c| char::from_u32(0x1F1E6 + (c as u32 - 'A' as u32)))
-        .collect()
 }
 
 #[server(GetRegionFormOptions, "/api")]
@@ -238,6 +214,37 @@ pub fn SiteConfigurationServerViewRegion(
                             .join(", ")
                     };
 
+                    // Inside `region.get().map(|item| { ... })`
+                    let mut seen_codes = std::collections::HashSet::new();
+                    let mut region_flags: Vec<FlagOption> = Vec::new();
+
+                    // 1. Collect country codes from `item.cities` (if `RegionListItem` has `cities: Vec<CityOption>` or similar)
+                    for city in &item.cities {
+                        let normalized = city.country_alpha2_code.to_uppercase();
+                        if seen_codes.insert(normalized.clone()) {
+                            region_flags.push(FlagOption {
+                                id: region_flags.len() as i32,
+                                country_alpha2_code: normalized.clone(),
+                                display_name: normalized,
+                            });
+                        }
+                    }
+
+                    // 2. Append any `item.additional_flags` not already covered by cities
+                    for code in &item.additional_flags {
+                        let normalized = code.to_uppercase();
+                        if seen_codes.insert(normalized.clone()) {
+                            region_flags.push(FlagOption {
+                                id: region_flags.len() as i32,
+                                country_alpha2_code: normalized.clone(),
+                                display_name: normalized,
+                            });
+                        }
+                    }
+
+                    let flags_signal = Signal::stored(region_flags);
+                    let locales_signal = Signal::stored(item.locales.clone());
+
                     view! {
                         <Dialog open=true>
                             <DialogSurface>
@@ -247,6 +254,8 @@ pub fn SiteConfigurationServerViewRegion(
                                             <span style=badge_style>{item.short_code.clone()}</span>
                                             <span>{display_name}</span>
                                         </div>
+                                        <FlagsBar flags=flags_signal links=true labels=true />
+                                        <LocalesBar locales=locales_signal />
                                     </DialogTitle>
                                     <DialogContent>
                                         <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;">
@@ -660,8 +669,19 @@ pub fn SiteConfigurationServersRegions() -> AnyView {
 
 #[component]
 pub fn SiteConfigurationServersAddRegion() -> AnyView {
+    // Auth
     let auth = expect_context::<AuthContext>();
+    // Localization
+    use leptos_fluent::I18n;
+    let i18n = expect_context::<I18n>();
+    // Session
     let session = auth.session();
+    let caller_email = move || match session.get() {
+        AuthSession::Authenticated(user) => user.email.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+
+    // Navigation
     use_page_title(tr!("nav-site-configuration-regions-add-region"));
     use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
 
@@ -669,13 +689,10 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
         use_page_title(tr!("nav-site-configuration-regions-add-region"));
         use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
     });
+
     let navigate = StoredValue::new(use_navigate());
 
-    let caller_email = move || match session.get() {
-        AuthSession::Authenticated(user) => user.email.clone().unwrap_or_default(),
-        _ => String::new(),
-    };
-
+    // Resources
     let config_resource = Resource::new(caller_email, |email| get_site_config(email));
     let options_resource = Resource::new(|| (), |_| get_region_form_options());
 
@@ -799,7 +816,41 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                     });
                     let cities_for_multi = form_options.cities.clone();
                     let cities_for_phys = form_options.cities.clone();
+                    let cities_for_flags = form_options.cities.clone();
                     let flags_list = form_options.flags.clone();
+                    let flags_for_bar = form_options.flags.clone();
+
+                    let active_flags = Memo::new(move |_| {
+                        resolve_selected_flags(
+                            &cities_selected.get(),
+                            &additional_flags_selected.get(),
+                            &cities_for_flags,
+                            &flags_for_bar,
+                        )
+                    });
+
+                    let locales_focused = RwSignal::new(false);
+
+                    Effect::new(move |_| {
+                        let selected_codes = locales_selected.get();
+                        if locales_focused.get() {
+                            // Keep the filter input empty while selecting so all options stay visible
+                            locales_value.set(String::new());
+                        } else {
+                            // Format selected locales as "Name (code)" when blurred
+                            let locales_labels: Vec<String> = selected_codes
+                                .iter()
+                                .filter_map(|code| {
+                                    i18n.languages
+                                        .iter()
+                                        .find(|l| l.id.to_string() == *code)
+                                        .map(|l| format!("{} ({})", l.name, l.id))
+                                })
+                                .collect();
+
+                            locales_value.set(locales_labels.join(", "));
+                        }
+                    });
 
                     let cities_focused = RwSignal::new(false);
                     let cities_for_display = form_options.cities.clone();
@@ -820,15 +871,24 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                         }
                     });
 
-                    let flags_for_display = form_options.flags.clone();
+
+                    let additional_flags_focused = RwSignal::new(false);
+                    let additional_flags_for_display = form_options.flags.clone();
                     Effect::new(move |_| {
+                        let additional_flags_selected_ids = additional_flags_selected.get();
                         let selected_codes = additional_flags_selected.get();
-                        let labels: Vec<String> = flags_for_display
-                            .iter()
-                            .filter(|f| selected_codes.contains(&f.country_alpha2_code))
-                            .map(|f| format!("{} ({})", f.display_name, f.country_alpha2_code))
-                            .collect();
-                        additional_flags_value.set(labels.join(", "));
+                        if additional_flags_focused.get() {
+                            // Keep the filter input empty while selecting so all options stay visible
+                            additional_flags_value.set(String::new());
+                        } else {
+                            // Show comma-separated selected labels when the input is blurred
+                            let additional_flags_labels: Vec<String> = additional_flags_for_display
+                                .iter()
+                                .filter(|f| selected_codes.contains(&f.country_alpha2_code))
+                                .map(|f| alpha2_to_flag_emoji(&f.country_alpha2_code))
+                                .collect();
+                            additional_flags_value.set(additional_flags_labels.join(", "));
+                        }
                     });
 
                     let swatches = [
@@ -874,7 +934,7 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                                 <div style="padding: 16px; gap: 16px">
                                     <div style="margin-bottom: 16px;">
                                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                                            {move || tr!("title-config-secrets-api-tokens")}
+                                            {move || tr!("title-general")}
                                         </h3>
                                         <Divider />
                                     </div>
@@ -900,7 +960,7 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
 
                                         <FluentKeyPicker
                                             value=fluent_key_value
-                                            prefix=""
+                                            prefix="region-"
                                             class="flex-grow-1"
                                             required=true
                                         />
@@ -929,8 +989,8 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                                                     }
                                                 }}
                                             </span>
-                                            <Text block=true>"Locale Tags."</Text>
-                                            <Text block=true>"Flag Icons."</Text>
+                                            <FlagsBar flags=active_flags links=true />
+                                            <LocalesBar locales=locales_selected />
                                         </div>
                                     </div>
 
@@ -938,19 +998,37 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                                         <div style="display: inline-flex; margin: 16px 0; flex-grow: 1">
                                             <Field label="Locales" class="flex-grow-1">
                                                 <Caption2>"Supported region locales."</Caption2>
-                                                <Combobox
-                                                    bind=ComboboxBind::new(locales_value, locales_selected)
-                                                    appearance=ComboboxAppearance {
-                                                        clearable: true,
-                                                        multiselect: Signal::from(true),
-                                                        ..Default::default()
+                                                <div
+                                                    on:focusin=move |_| {
+                                                        locales_focused.set(true);
+                                                        locales_value.set(String::new());
                                                     }
+                                                    on:focusout=move |_| {
+                                                        locales_focused.set(false);
+                                                    }
+                                                    style="display: flex; flex-grow: 1"
                                                 >
-                                                    <ComboboxOption value="en-US".to_string() text="English (US)" />
-                                                    <ComboboxOption value="en-GB".to_string() text="English (UK)" />
-                                                    <ComboboxOption value="de-DE".to_string() text="German (DE)" />
-                                                    <ComboboxOption value="ja-JP".to_string() text="Japanese (JP)" />
-                                                </Combobox>
+                                                    <Combobox class="flex-grow-1"
+                                                        bind=ComboboxBind::new(locales_value, locales_selected)
+                                                        appearance=ComboboxAppearance {
+                                                            clearable: true,
+                                                            multiselect: Signal::from(true),
+                                                            ..Default::default()
+                                                        }
+                                                    >
+                                                        {i18n
+                                                            .languages
+                                                            .iter()
+                                                            .map(|lang| {
+                                                                let id = lang.id.to_string();
+                                                                let label = format!("{} ({})", lang.name, lang.id);
+                                                                view! {
+                                                                    <ComboboxOption value=id text=label />
+                                                                }
+                                                            })
+                                                            .collect_view()}
+                                                    </Combobox>
+                                                </div>
                                             </Field>
                                         </div>
 
@@ -1011,7 +1089,7 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
 
                                     <div style="margin-bottom: 16px;">
                                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                                            {move || tr!("title-config-secrets-api-tokens")}
+                                            {move || tr!("title-advanced")}
                                         </h3>
                                         <Divider />
                                     </div>
@@ -1042,27 +1120,38 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
                                         <div style="display: inline-flex; margin: 16px 0; width: fit-content">
                                             <Field label="Additional Flags">
                                                 <Caption2>"Extra country/jurisdiction flags."</Caption2>
-                                                <Combobox
-                                                    bind=ComboboxBind::new(additional_flags_value, additional_flags_selected)
-                                                    appearance=ComboboxAppearance {
-                                                        clearable: true,
-                                                        multiselect: Signal::from(true),
-                                                        ..Default::default()
+                                                    <div
+                                                    on:focusin=move |_| {
+                                                        additional_flags_focused.set(true);
+                                                        additional_flags_value.set(String::new());
                                                     }
-                                                >
-                                                    {flags_list.into_iter().map(|flag| {
-                                                        let emoji = alpha2_to_flag_emoji(&flag.country_alpha2_code);
-                                                        let label = format!(
-                                                            "{} {} ({})",
-                                                            emoji,
-                                                            flag.display_name,
-                                                            flag.country_alpha2_code
-                                                        );
-                                                        view! {
-                                                            <ComboboxOption value=flag.country_alpha2_code text=label />
-                                                        }
-                                                    }).collect_view()}
-                                                </Combobox>
+                                                    on:focusout=move |_| {
+                                                        additional_flags_focused.set(false);
+                                                    }
+                                                    style="display: flex"
+                                                    >
+                                                        <Combobox
+                                                            bind=ComboboxBind::new(additional_flags_value, additional_flags_selected)
+                                                            appearance=ComboboxAppearance {
+                                                                clearable: true,
+                                                                multiselect: Signal::from(true),
+                                                                ..Default::default()
+                                                            }
+                                                        >
+                                                            {flags_list.into_iter().map(|flag| {
+                                                                let emoji = alpha2_to_flag_emoji(&flag.country_alpha2_code);
+                                                                let label = format!(
+                                                                    "{} {} ({})",
+                                                                    emoji,
+                                                                    flag.display_name,
+                                                                    flag.country_alpha2_code
+                                                                );
+                                                                view! {
+                                                                    <ComboboxOption value=flag.country_alpha2_code text=label />
+                                                                }
+                                                            }).collect_view()}
+                                                        </Combobox>
+                                                </div>
                                             </Field>
                                         </div>
                                     </div>
@@ -1126,20 +1215,35 @@ pub fn SiteConfigurationServersAddRegion() -> AnyView {
 
 #[component]
 pub fn SiteConfigurationServersEditRegion() -> AnyView {
+    // Auth
     let auth = expect_context::<AuthContext>();
+    // Localization
+    use leptos_fluent::I18n;
+    let i18n = expect_context::<I18n>();
+    // Session
     let session = auth.session();
-    let navigate = StoredValue::new(use_navigate());
-    let params = leptos_router::hooks::use_params_map();
-
-    let region_id = move || {
-        params.read().get("id").and_then(|s| s.parse::<i32>().ok()).unwrap_or(0)
-    };
-
     let caller_email = move || match session.get() {
         AuthSession::Authenticated(user) => user.email.clone().unwrap_or_default(),
         _ => String::new(),
     };
 
+    // Navigation
+    use_page_title(tr!("nav-site-configuration-regions-edit-region"));
+    use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
+
+    Effect::new(move |_| {
+        use_page_title(tr!("nav-site-configuration-regions-edit-region"));
+        use_app_bar_section(tr!("nav-site-configuration-regions"), Some("/config/regions/".to_string()));
+    });
+
+    let navigate = StoredValue::new(use_navigate());
+
+    let params = leptos_router::hooks::use_params_map();
+    let region_id = move || {
+        params.read().get("id").and_then(|s| s.parse::<i32>().ok()).unwrap_or(0)
+    };
+
+    // Rssources
     let config_resource = Resource::new(caller_email, |email| get_site_config(email));
     let options_resource = Resource::new(|| (), |_| get_region_form_options());
     let region_resource = Resource::new(region_id, |id| get_region_by_id(id));
@@ -1227,15 +1331,6 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
         }
     });
 
-    use_page_title(tr!("site-configuration-overview"));
-    use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
-
-    Effect::new(move |_| {
-        use_page_title(tr!("site-configuration-overview"));
-        use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
-    });
-
-
     use leptos::wasm_bindgen::JsCast;
 
 
@@ -1299,7 +1394,41 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                     });
                     let cities_for_multi = form_options.cities.clone();
                     let cities_for_phys = form_options.cities.clone();
+                    let cities_for_flags = form_options.cities.clone();
                     let flags_list = form_options.flags.clone();
+                    let flags_for_bar = form_options.flags.clone();
+
+                    let active_flags = Memo::new(move |_| {
+                        resolve_selected_flags(
+                            &cities_selected.get(),
+                            &additional_flags_selected.get(),
+                            &cities_for_flags,
+                            &flags_for_bar,
+                        )
+                    });
+
+                    let locales_focused = RwSignal::new(false);
+
+                    Effect::new(move |_| {
+                        let selected_codes = locales_selected.get();
+                        if locales_focused.get() {
+                            // Keep the filter input empty while selecting so all options stay visible
+                            locales_value.set(String::new());
+                        } else {
+                            // Format selected locales as "Name (code)" when blurred
+                            let locales_labels: Vec<String> = selected_codes
+                                .iter()
+                                .filter_map(|code| {
+                                    i18n.languages
+                                        .iter()
+                                        .find(|l| l.id.to_string() == *code)
+                                        .map(|l| format!("{} ({})", l.name, l.id))
+                                })
+                                .collect();
+
+                            locales_value.set(locales_labels.join(", "));
+                        }
+                    });
 
                     let cities_focused = RwSignal::new(false);
                     let cities_for_display = form_options.cities.clone();
@@ -1329,6 +1458,25 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                             .map(|f| format!("{} ({})", f.display_name, f.country_alpha2_code))
                             .collect();
                         additional_flags_value.set(labels.join(", "));
+                    });
+
+                    let additional_flags_focused = RwSignal::new(false);
+                    let additional_flags_for_display = form_options.flags.clone();
+                    Effect::new(move |_| {
+                        let additional_flags_selected_ids = additional_flags_selected.get();
+                        let selected_codes = additional_flags_selected.get();
+                        if additional_flags_focused.get() {
+                            // Keep the filter input empty while selecting so all options stay visible
+                            additional_flags_value.set(String::new());
+                        } else {
+                            // Show comma-separated selected labels when the input is blurred
+                            let additional_flags_labels: Vec<String> = additional_flags_for_display
+                                .iter()
+                                .filter(|f| selected_codes.contains(&f.country_alpha2_code))
+                                .map(|f| alpha2_to_flag_emoji(&f.country_alpha2_code))
+                                .collect();
+                            additional_flags_value.set(additional_flags_labels.join(", "));
+                        }
                     });
 
                     let swatches = [
@@ -1374,7 +1522,7 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                                 <div style="padding: 16px; gap: 16px">
                                     <div style="margin-bottom: 16px;">
                                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                                            {move || tr!("title-config-secrets-api-tokens")}
+                                            {move || tr!("title-general")}
                                         </h3>
                                         <Divider />
                                     </div>
@@ -1429,8 +1577,8 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                                                     }
                                                 }}
                                             </span>
-                                            <Text block=true>"Locale Tags."</Text>
-                                            <Text block=true>"Flag Icons."</Text>
+                                            <FlagsBar flags=active_flags links=true />
+                                            <LocalesBar locales=locales_selected />
                                         </div>
                                     </div>
 
@@ -1438,19 +1586,37 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                                         <div style="display: inline-flex; margin: 16px 0; flex-grow: 1">
                                             <Field label="Locales" class="flex-grow-1">
                                                 <Caption2>"Supported region locales."</Caption2>
-                                                <Combobox
-                                                    bind=ComboboxBind::new(locales_value, locales_selected)
-                                                    appearance=ComboboxAppearance {
-                                                        clearable: true,
-                                                        multiselect: Signal::from(true),
-                                                        ..Default::default()
+                                                <div
+                                                    on:focusin=move |_| {
+                                                        locales_focused.set(true);
+                                                        locales_value.set(String::new());
                                                     }
+                                                    on:focusout=move |_| {
+                                                        locales_focused.set(false);
+                                                    }
+                                                    style="display: flex; flex-grow: 1"
                                                 >
-                                                    <ComboboxOption value="en-US".to_string() text="English (US)" />
-                                                    <ComboboxOption value="en-GB".to_string() text="English (UK)" />
-                                                    <ComboboxOption value="de-DE".to_string() text="German (DE)" />
-                                                    <ComboboxOption value="ja-JP".to_string() text="Japanese (JP)" />
-                                                </Combobox>
+                                                    <Combobox class="flex-grow-1"
+                                                        bind=ComboboxBind::new(locales_value, locales_selected)
+                                                        appearance=ComboboxAppearance {
+                                                            clearable: true,
+                                                            multiselect: Signal::from(true),
+                                                            ..Default::default()
+                                                        }
+                                                    >
+                                                        {i18n
+                                                                .languages
+                                                                .iter()
+                                                                .map(|lang| {
+                                                                    let id = lang.id.to_string();
+                                                                    let label = format!("{} ({})", lang.name, lang.id);
+                                                                    view! {
+                                                                        <ComboboxOption value=id text=label />
+                                                                    }
+                                                                })
+                                                                .collect_view()}
+                                                    </Combobox>
+                                                </div>
                                             </Field>
                                         </div>
 
@@ -1511,7 +1677,7 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
 
                                     <div style="margin-bottom: 16px;">
                                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                                            {move || tr!("title-config-secrets-api-tokens")}
+                                            {move || tr!("title-advanced")}
                                         </h3>
                                         <Divider />
                                     </div>
@@ -1542,27 +1708,38 @@ pub fn SiteConfigurationServersEditRegion() -> AnyView {
                                         <div style="display: inline-flex; margin: 16px 0; width: fit-content">
                                             <Field label="Additional Flags">
                                                 <Caption2>"Extra country/jurisdiction flags."</Caption2>
-                                                <Combobox
-                                                    bind=ComboboxBind::new(additional_flags_value, additional_flags_selected)
-                                                    appearance=ComboboxAppearance {
-                                                        clearable: true,
-                                                        multiselect: Signal::from(true),
-                                                        ..Default::default()
+                                                <div
+                                                    on:focusin=move |_| {
+                                                        additional_flags_focused.set(true);
+                                                        additional_flags_value.set(String::new());
                                                     }
+                                                    on:focusout=move |_| {
+                                                        additional_flags_focused.set(false);
+                                                    }
+                                                    style="display: flex"
                                                 >
-                                                    {flags_list.into_iter().map(|flag| {
-                                                        let emoji = alpha2_to_flag_emoji(&flag.country_alpha2_code);
-                                                        let label = format!(
-                                                            "{} {} ({})",
-                                                            emoji,
-                                                            flag.display_name,
-                                                            flag.country_alpha2_code
-                                                        );
-                                                        view! {
-                                                            <ComboboxOption value=flag.country_alpha2_code text=label />
+                                                    <Combobox
+                                                        bind=ComboboxBind::new(additional_flags_value, additional_flags_selected)
+                                                        appearance=ComboboxAppearance {
+                                                            clearable: true,
+                                                            multiselect: Signal::from(true),
+                                                            ..Default::default()
                                                         }
-                                                    }).collect_view()}
-                                                </Combobox>
+                                                    >
+                                                        {flags_list.into_iter().map(|flag| {
+                                                            let emoji = alpha2_to_flag_emoji(&flag.country_alpha2_code);
+                                                            let label = format!(
+                                                                "{} {} ({})",
+                                                                emoji,
+                                                                flag.display_name,
+                                                                flag.country_alpha2_code
+                                                            );
+                                                            view! {
+                                                                <ComboboxOption value=flag.country_alpha2_code text=label />
+                                                            }
+                                                        }).collect_view()}
+                                                    </Combobox>
+                                                </div>
                                             </Field>
                                         </div>
                                     </div>

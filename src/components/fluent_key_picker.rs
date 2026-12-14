@@ -64,9 +64,9 @@ pub fn FluentKeyPicker(
     });
 
     let label_text = if prefix.is_empty() {
-        "Fluent Key".to_string()
+        "Localization Key".to_string()
     } else {
-        format!("Fluent Key ({prefix}*)")
+        format!("Localization Key ({prefix}*)")
     };
 
     let sync_fluent_key = move |ev: leptos::ev::Event| {

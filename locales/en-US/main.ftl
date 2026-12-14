@@ -25,6 +25,11 @@ nav-site-configuration = Site Configuration
 nav-site-configuration-appearance = Appearance
 nav-site-configuration-regions = Regions
 nav-site-configuration-regions-add-region = Add Region
+nav-site-configuration-regions-edit-region = Edit Region
+
+title-general = General
+title-advanced = Advanced
+
 nav-users = Users
 nav-infrastructure = Infrastructure
 nav-game-servers = Game Servers

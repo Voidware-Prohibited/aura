@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod server;
+pub mod models;
 pub mod entities;
 pub mod api;
 pub mod layout;
