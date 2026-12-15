@@ -363,6 +363,11 @@ pub fn ServerSettingsNav() -> AnyView {
                     icon: icondata::CgTemplate,
                 },
                 NavLinkSpec {
+                    label: "Localization",
+                    href: "/config/localization/",
+                    icon: icondata::IoLanguage,
+                },
+                NavLinkSpec {
                     label: "Custom Properties",
                     href: "/config/custom-properties/",
                     icon: icondata::LuShapes,
@@ -448,7 +453,7 @@ pub fn ServerSettingsNav() -> AnyView {
                 NavLinkSpec {
                     label: "Updates",
                     href: "/config/updates/",
-                    icon: icondata::ImStatsBars,
+                    icon: icondata::AiCloudDownloadOutlined,
                 },
                 NavLinkSpec {
                     label: "Statistics",

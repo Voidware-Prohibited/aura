@@ -56,6 +56,40 @@ pub fn FluentKeyPicker(
         })
     };
 
+    // Adjust path relative to the current .rs file (e.g., from src/components/fluent_key_picker.rs -> ../locales/en-US/main.ftl)
+    const DEFAULT_FTL: &str = include_str!("../../locales/en-US/main.ftl");
+
+
+    let all_keys = Memo::new(move |_| {
+        if let Some(v) = use_context::<RwSignal<u64>>() {
+            v.track();
+        }
+
+        // 1. Extract top-level message keys from your default .ftl file
+        let mut keys: std::collections::BTreeSet<String> = DEFAULT_FTL
+            .lines()
+            .filter(|line| {
+                !line.is_empty()
+                    && !line.starts_with('#')
+                    && !line.starts_with(char::is_whitespace)
+                    && !line.starts_with('-') // exclude Fluent terms (-term-name)
+            })
+            .filter_map(|line| line.split_once('=').map(|(k, _)| k.trim().to_string()))
+            .filter(|k| !k.is_empty())
+            .collect();
+
+        // 2. Merge in keys stored in DB_TRANSLATIONS
+        if let Ok(guard) = crate::models::localization::DB_TRANSLATIONS.read() {
+            if let Some(store) = guard.as_ref() {
+                for lang_map in store.values() {
+                    keys.extend(lang_map.keys().cloned());
+                }
+            }
+        }
+
+        keys.into_iter().collect::<Vec<_>>()
+    });
+
     // Match an exact valid key within the allowed namespace
     let valid_selected_key = Memo::new(move |_| {
         let current = selected_key.get();

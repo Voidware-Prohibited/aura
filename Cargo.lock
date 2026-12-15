@@ -285,6 +285,8 @@ dependencies = [
  "console_error_panic_hook",
  "console_log",
  "dotenvy",
+ "fluent-bundle",
+ "fluent-templates",
  "futures",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
@@ -317,6 +319,7 @@ dependencies = [
  "subtle",
  "tokio",
  "tower-http",
+ "unic-langid",
  "urlencoding",
  "uuid",
  "wasm-bindgen",
@@ -1314,6 +1317,8 @@ version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f17b7ed5b7108d57ca049e1fa7583d4fadbb71ef0e47a72dc847c1e704f37fb"
 dependencies = [
+ "flume",
+ "ignore",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -1331,6 +1336,8 @@ dependencies = [
  "fluent-langneg",
  "fluent-syntax",
  "fluent-template-macros",
+ "flume",
+ "ignore",
  "intl-memoizer",
  "log",
  "thiserror 2.0.21",

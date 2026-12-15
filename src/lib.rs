@@ -5,6 +5,7 @@ pub mod app;
 pub mod server;
 pub mod models;
 pub mod entities;
+pub mod i18n;
 pub mod api;
 pub mod layout;
 mod theme_prefs;

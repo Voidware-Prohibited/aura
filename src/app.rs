@@ -38,13 +38,20 @@ use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
+use crate::models::localization::COMBINED_TRANSLATIONS;
+use crate::models::localization::FTL_TRANSLATIONS;
+
 
 #[component]
 pub fn I18nProvider(children: Children) -> impl IntoView {
+    let db_version = RwSignal::new(0u64);
+    provide_context(db_version);
+    
     leptos_fluent! {
         children: children(),
         locales: "./locales",
         languages: "./locales/languages.json5",
+        translations: [FTL_TRANSLATIONS],
         default_language: "en-US",
         // check_translations: "./src/**/*.rs",
         sync_html_tag_lang: true,
