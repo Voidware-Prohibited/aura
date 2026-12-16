@@ -47,7 +47,9 @@ use crate::server::localization::get_localization_rows;
 pub struct LocalizationStore {
     pub rows: RwSignal<Vec<TranslationRow>>,
     pub refresh_tick: RwSignal<u64>,
+    pub resource: Resource<Result<Vec<TranslationRow>, ServerFnError>>,
 }
+
 #[component]
 pub fn I18nProvider(children: Children) -> impl IntoView {
     let db_version = RwSignal::new(0u64);
@@ -55,7 +57,18 @@ pub fn I18nProvider(children: Children) -> impl IntoView {
     let refresh_tick = RwSignal::new(0u64);
 
     provide_context(db_version);
-    provide_context(LocalizationStore { rows, refresh_tick });
+
+    let resource = Resource::new(
+        move || refresh_tick.get(),
+        move |_| async move { Ok::<_, ServerFnError>(rows.get_untracked()) },
+    );
+
+    provide_context(LocalizationStore {
+        rows,
+        refresh_tick,
+        resource,
+    });
+
 
     // 1. Initial load runs ONCE for SSR + hydration
     let initial = OnceResource::new(get_localization_rows());

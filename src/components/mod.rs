@@ -30,3 +30,4 @@ pub mod server_environment;
 pub mod address_scheduler;
 pub mod flags_bar;
 pub mod locales_bar;
+pub mod system_update_bar;

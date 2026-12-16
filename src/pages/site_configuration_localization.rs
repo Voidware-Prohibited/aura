@@ -1,9 +1,13 @@
-﻿use std::collections::{BTreeMap, BTreeSet};
+﻿use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use leptos::prelude::*;
 use leptos_fluent::tr;
-use orbital::components::{Badge, BadgeAppearance, BadgeColor, Button, ButtonAppearance, ButtonSize, Card, CardContent, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Divider, Field, Icon, Input, Material, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, TextTag};
-use crate::app::LocalizationStore;
+use orbital::components::{Badge, BadgeAppearance, BadgeColor, Button, Box, ButtonAppearance, ButtonSize, Card, CardContent, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Divider, Field, Icon, Input, Material, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, TextTag};
+use orbital::primitives::{CellAlign, ColumnType, ColumnWidth, DataRecord, DataTable, DataTableColumnDef, DataTableFeatures, DataTableInitialState, DataTableRowModel, DataTableSource, DataTableToolbarConfig, DataValue, PaginationState, PagingMode};
+use std::sync::Arc;
+use orbital_base_components::{BorderRadius, SpacingInset, ThemeColor, StrokeWidth};
+use crate::app::{use_app_bar_section, use_page_title, LocalizationStore};
+use crate::components::system_update_bar::SystemUpdateBar;
 use crate::i18n::expect_i18n;
 use crate::models::localization::{
     sync_db_translations_cache, TranslationRow, UpsertTranslationInput,
@@ -23,6 +27,15 @@ enum SortColumn {
 pub fn SiteConfigurationLocalization() -> impl IntoView {
     let i18n = expect_i18n();
     let db_version = use_context::<RwSignal<u64>>();
+
+    use_page_title(tr!("nav-site-configuration-localization"));
+    use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
+
+    // Optional: Re-update on client if language changes
+    Effect::new(move |_| {
+        use_page_title(tr!("nav-site-configuration-localization"));
+        use_app_bar_section(tr!("nav-site-configuration"), Some("/config".to_string()));
+    });
 
     let refresh_tick = RwSignal::new(0u64);
     let store = expect_context::<LocalizationStore>();
@@ -245,227 +258,302 @@ pub fn SiteConfigurationLocalization() -> impl IntoView {
         }
     };
 
+    // Data Table Start
+
+    let rows_by_key = Memo::new(move |_| {
+        filtered_rows
+            .get()
+            .into_iter()
+            .map(|row| (row.key.clone(), row))
+            .collect::<HashMap<String, _>>()
+    });
+
+    let table_rows: RwSignal<Vec<DataTableRowModel>> = RwSignal::new(Vec::new());
+
+    Effect::new(move |_| {
+        let active_lang = if language_filter.get() == "all" {
+            i18n.language.get().id.to_string()
+        } else {
+            language_filter.get()
+        };
+
+        let models = filtered_rows
+            .get()
+            .into_iter()
+            .map(|row| {
+                let preview_text = row
+                    .translations
+                    .get(&active_lang)
+                    .or_else(|| row.translations.get("en-US"))
+                    .cloned()
+                    .unwrap_or_else(|| "—".to_string());
+
+                let source_label = if row.is_hardcoded { "FTL" } else { "Database" };
+
+                let record = DataRecord::new(
+                    row.key.clone(),
+                    HashMap::from([
+                        ("key".into(), DataValue::Text(row.key.clone())),
+                        ("translation".into(), DataValue::Text(preview_text)),
+                        ("source".into(), DataValue::Text(source_label.into())),
+                        ("actions".into(), DataValue::Text(row.key)),
+                    ]),
+                );
+
+                DataTableRowModel::new(record)
+            })
+            .collect::<Vec<_>>();
+
+        table_rows.set(models);
+    });
+
+    // Convert rows into typed DataRecords for <DataTable>
+    let table_records = Memo::new(move |_| {
+        let active_lang = if language_filter.get() == "all" {
+            i18n.language.get().id.to_string()
+        } else {
+            language_filter.get()
+        };
+
+        filtered_rows
+            .get()
+            .into_iter()
+            .map(|row| {
+                let preview_text = row
+                    .translations
+                    .get(&active_lang)
+                    .or_else(|| row.translations.get("en-US"))
+                    .cloned()
+                    .unwrap_or_else(|| "—".to_string());
+
+                let source_label = if row.is_hardcoded { "FTL" } else { "Database" };
+
+                DataRecord::new(
+                    row.key.clone(),
+                    HashMap::from([
+                        ("key".into(), DataValue::Text(row.key.clone())),
+                        ("translation".into(), DataValue::Text(preview_text)),
+                        ("source".into(), DataValue::Text(source_label.into())),
+                        ("actions".into(), DataValue::Text(row.key)),
+                    ]),
+                )
+            })
+            .collect::<Vec<_>>()
+    });
+
+    let columns = vec![
+        DataTableColumnDef {
+            field: "key".into(),
+            header_name: "Key".into(),
+            col_type: ColumnType::Text,
+            sortable: true,
+            filterable: true,
+            width: ColumnWidth::Flex(1.0),
+            align: CellAlign::Left,
+            cell_view: Some(Arc::new(move |record: DataRecord| {
+                let key = record.id.clone();
+                let key_for_click = key.clone();
+                view! {
+                <Button
+                    appearance=ButtonAppearance::Transparent
+                    size=ButtonSize::Small
+                    on_click=Callback::new(move |_| {
+                        if let Some(row) = rows_by_key.get_untracked().get(&key_for_click).cloned() {
+                            view_modal_row.set(Some(row));
+                            view_open.set(true);
+                        }
+                    })
+                >
+                    <span class="font-mono underline-offset-2 hover:underline">
+                        {key}
+                    </span>
+                </Button>
+            }
+                    .into_any()
+            })),
+            ..Default::default()
+        },
+        DataTableColumnDef {
+            field: "translation".into(),
+            header_name: "Translation".into(),
+            col_type: ColumnType::Text,
+            sortable: true,
+            filterable: true,
+            width: ColumnWidth::Flex(1.0),
+            align: CellAlign::Left,
+            ..Default::default()
+        },
+        DataTableColumnDef {
+            field: "source".into(),
+            header_name: "Source".into(),
+            col_type: ColumnType::Text,
+            sortable: true,
+            filterable: true,
+            width: ColumnWidth::Fixed(120.0),
+            align: CellAlign::Left,
+            cell_view: Some(Arc::new(move |record: DataRecord| {
+                let is_ftl = matches!(
+                record.get("source"),
+                Some(DataValue::Text(s)) if s == "FTL"
+            );
+                if is_ftl {
+                    view! {
+                    <Badge appearance=BadgeAppearance::Tint color=BadgeColor::Subtle>
+                        "FTL"
+                    </Badge>
+                }
+                        .into_any()
+                } else {
+                    view! {
+                    <Badge appearance=BadgeAppearance::Tint color=BadgeColor::Brand>
+                        "Database"
+                    </Badge>
+                }
+                        .into_any()
+                }
+            })),
+            ..Default::default()
+        },
+        DataTableColumnDef {
+            field: "actions".into(),
+            header_name: "Actions".into(),
+            col_type: ColumnType::Text,
+            sortable: false,
+            filterable: false,
+            width: ColumnWidth::Fixed(104.0),
+            align: CellAlign::Right,
+            cell_view: Some(Arc::new(move |record: DataRecord| {
+                let key = record.id.clone();
+                let row_opt = rows_by_key.get_untracked().get(&key).cloned();
+                let disabled = row_opt.as_ref().map(|r| r.is_hardcoded).unwrap_or(true);
+                let row_for_edit = row_opt.clone();
+                let row_for_del = row_opt;
+
+                view! {
+                <div class="inline-flex items-center justify-end gap-1">
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        size=ButtonSize::Small
+                        disabled=disabled
+                        attr:aria-label="Edit translation"
+                        attr:title=if disabled {
+                            "Hardcoded FTL keys cannot be edited"
+                        } else {
+                            "Edit"
+                        }
+                        on_click=Callback::new(move |_| {
+                            if let Some(row) = row_for_edit.clone() {
+                                open_edit_modal.run(row);
+                            }
+                        })
+                    >
+                        <Icon icon=icondata::AiEditOutlined />
+                    </Button>
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        size=ButtonSize::Small
+                        disabled=disabled
+                        attr:aria-label="Delete translation"
+                        attr:title=if disabled {
+                            "Hardcoded FTL keys cannot be deleted"
+                        } else {
+                            "Delete"
+                        }
+                        on_click=Callback::new(move |_| {
+                            if let Some(row) = row_for_del.clone() {
+                                delete_modal_row.set(Some(row));
+                                delete_open.set(true);
+                            }
+                        })
+                    >
+                        <Icon icon=icondata::AiDeleteOutlined />
+                    </Button>
+                </div>
+            }
+                    .into_any()
+            })),
+            ..Default::default()
+        },
+    ];
+
+
+    // Data Table End
+
+
     let lang_fields_save = lang_fields.clone();
+    // 1. Wrap `columns`
+    let columns = StoredValue::new(columns);
+
+    // 2. Wrap `open_add_modal` if it is a closure (`Fn()`) rather than a `Callback`
+    let open_add_modal = Callback::new(move |_| open_add_modal());
+
+    // 3. Wrap `lang_fields` (`Vec<(String, String, RwSignal<String>)>`) in StoredValue
+    //    so <Dialog> / <DialogContent> / <DialogActions> closures only capture a `Copy` handle!
+    let lang_fields = StoredValue::new(lang_fields);
 
     view! {
-        <div class="content-flex-container">
-            <Material>
-                <div style="padding: 16px">
-                    <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                        {move || tr!("title-config-secrets-api-tokens")}
-                    </h3>
-                    <Divider />
-
-                    <Text tag=TextTag::P block=true>"This is a list of API Tokens keys associated with this site. Remove any keys that you do not recognize."</Text>
-
-                    <div style="display: block: float: right; margin 16px 0;">
-                        <div style="display: inline-flex; gap: 16px">
-                            <Button
-                                appearance=ButtonAppearance::Secondary
-                            >
-                                "Import Translations"
-                            </Button>
-                            <Button
-                                appearance=ButtonAppearance::Secondary
-                                on_click=Callback::new(move |_| open_add_modal())
-                            >
-                                "Add Translation"
-                            </Button>
+        <Suspense fallback=move || view! { <div class="orbital-skeleton">"Loading..."</div> }>
+                {move || match store.resource.get() {
+                    Some(Err(e)) => view! {
+                        <div class="orbital-alert orbital-alert-error">
+                            {e.to_string()}
                         </div>
-                    </div>
+                    }.into_any(),
+                        Some(Ok(_)) => view! {
+                            <div class="content-flex-container">
+                                <SystemUpdateBar />
+                                <Material>
+                                    <div style="padding: 16px">
+                                        <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
+                                            {move || tr!("nav-site-configuration-translations")}
+                                        </h3>
+                                        <Divider />
+
+                                        <Text tag=TextTag::P block=true>"This is a list of API Tokens keys associated with this site. Remove any keys that you do not recognize."</Text>
+
+                                        <div style="display: flex; margin: 16px 0;">
+                                            <div style="display: inline-flex; flex-grow: 1; gap: 16px; justify-content: end;">
+                                                <Button icon=icondata::BiImportRegular
+                                                    appearance=ButtonAppearance::Secondary
+                                                >
+                                                    "Import Translations"
+                                                </Button>
+                                                <Button icon=icondata::AiPlusOutlined
+                                                    appearance=ButtonAppearance::Secondary
+                                                    on_click=Callback::new(move |_| open_add_modal.run(()))
+                                                >
+                                                    "Add Translation"
+                                                </Button>
+                                            </div>
+                                        </div>
 
 
-                    <Card class="padding-16">
-                        <CardContent>
-
-                            // Top bar outside the Data Table with Search, Filters, and Add Translation button
-                            <div style="display: flex; flex-wrap: wrap; flex-direction: row; gap: 16px; margin: 16px 0">
-                                    <Input class="flex-grow-1"
-                                        bind=search_query
-                                        attr:placeholder="Search keys or translations..."
-                                    />
-
-                                    <Select bind=language_filter>
-                                        <option value="all">"All Languages"</option>
-                                        {i18n.languages.iter().map(|lang| {
-                                            let id = lang.id.to_string();
-                                            let label = format!("{} ({})", lang.name, lang.id);
-                                            view! { <option value=id>{label}</option> }
-                                        }).collect_view()}
-                                    </Select>
-
-                                    <Select bind=prefix_filter>
-                                        <option value="all">"All Prefixes"</option>
-                                        <For
-                                            each=move || available_prefixes.get()
-                                            key=|p| p.clone()
-                                            let:prefix
-                                        >
-                                            {
-                                                let label = prefix.clone();
-                                                view! { <option value=prefix>{label}</option> }
+                                        <DataTable class="width-auto"
+                                            columns=columns.get_value()
+                                            data_source=DataTableSource::Client(table_rows)
+                                            paging=PagingMode::Paged
+                                            initial_state=DataTableInitialState {
+                                                pagination: Some(PaginationState {
+                                                    page: 0,
+                                                    page_size: 15,
+                                                }),
+                                                ..Default::default()
                                             }
-                                        </For>
-                                    </Select>
+                                        />
+
+                                        <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
+                                            {move || tr!("nav-site-configuration-translations")}
+                                        </h3>
+                                        <Divider />
+
+                                        <Text tag=TextTag::P block=true>"This is a list of API Tokens keys associated with this site. Remove any keys that you do not recognize."</Text>
+                                    </div>
+                                </Material>
                             </div>
-
-
-                            // Orbital UI Data Table
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHeaderCell on:click=move |_| toggle_sort(SortColumn::Key)>
-                                            <span class="cursor-pointer select-none">"Key"</span>
-                                        </TableHeaderCell>
-                                        <TableHeaderCell on:click=move |_| toggle_sort(SortColumn::Preview)>
-                                            <span class="cursor-pointer select-none">"Translation"</span>
-                                        </TableHeaderCell>
-                                        <TableHeaderCell on:click=move |_| toggle_sort(SortColumn::Source)>
-                                            <span class="cursor-pointer select-none">"Source"</span>
-                                        </TableHeaderCell>
-                                        <TableHeaderCell class="text-right">
-                                            "Actions"
-                                        </TableHeaderCell>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    <For
-                                        each=move || paginated_rows.get()
-                                        key=|row| row.key.clone()
-                                        let:row
-                                    >
-                                        {
-                                            let row_for_view = row.clone();
-                                            let row_for_edit = row.clone();
-                                            let row_for_del = row.clone();
-                                            let disabled = row.is_hardcoded;
-                                            let preview_text = {
-                                                let active_lang = if language_filter.get() == "all" {
-                                                    i18n.language.get().id.to_string()
-                                                } else {
-                                                    language_filter.get()
-                                                };
-                                                row.translations
-                                                    .get(&active_lang)
-                                                    .or_else(|| row.translations.get("en-US"))
-                                                    .cloned()
-                                                    .unwrap_or_else(|| "—".to_string())
-                                            };
-
-                                            view! {
-                                                <TableRow>
-                                                    <TableCell>
-                                                        <Button
-                                                            appearance=ButtonAppearance::Transparent
-                                                            size=ButtonSize::Small
-                                                            on_click=Callback::new(move |_| {
-                                                                view_modal_row.set(Some(row_for_view.clone()));
-                                                                view_open.set(true);
-                                                            })
-                                                        >
-                                                            <span class="font-mono underline-offset-2 hover:underline">
-                                                                {row.key.clone()}
-                                                            </span>
-                                                        </Button>
-                                                    </TableCell>
-                                                    <TableCell>{preview_text}</TableCell>
-                                                    <TableCell>
-                                                        {if row.is_hardcoded {
-                                                            view! {
-                                                                <Badge
-                                                                    appearance=BadgeAppearance::Tint
-                                                                    color=BadgeColor::Subtle
-                                                                >
-                                                                    "FTL"
-                                                                </Badge>
-                                                            }.into_any()
-                                                        } else {
-                                                            view! {
-                                                                <Badge
-                                                                    appearance=BadgeAppearance::Tint
-                                                                    color=BadgeColor::Brand
-                                                                >
-                                                                    "Database"
-                                                                </Badge>
-                                                            }.into_any()
-                                                        }}
-                                                    </TableCell>
-                                                    <TableCell class="text-right">
-                                                        <div class="inline-flex items-center justify-end gap-1">
-                                                            <Button
-                                                                appearance=ButtonAppearance::Subtle
-                                                                size=ButtonSize::Small
-                                                                disabled=disabled
-                                                                attr:aria-label="Edit translation"
-                                                                attr:title=if disabled {
-                                                                    "Hardcoded FTL keys cannot be edited"
-                                                                } else {
-                                                                    "Edit"
-                                                                }
-                                                                on_click=Callback::new(move |_| {
-                                                                    open_edit_modal.run(row_for_edit.clone());
-                                                                })
-                                                            >
-                                                                <Icon icon=icondata::AiEditOutlined />
-                                                            </Button>
-                                                            <Button
-                                                                appearance=ButtonAppearance::Subtle
-                                                                size=ButtonSize::Small
-                                                                disabled=disabled
-                                                                attr:aria-label="Delete translation"
-                                                                attr:title=if disabled {
-                                                                    "Hardcoded FTL keys cannot be deleted"
-                                                                } else {
-                                                                    "Delete"
-                                                                }
-                                                                on_click=Callback::new(move |_| {
-                                                                    delete_modal_row.set(Some(row_for_del.clone()));
-                                                                    delete_open.set(true);
-                                                                })
-                                                            >
-                                                                <Icon icon=icondata::AiDeleteOutlined />
-                                                            </Button>
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            }
-                                        }
-                                    </For>
-                                </TableBody>
-                            </Table>
-
-                            // Pagination footer
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm">
-                                    {move || format!("Page {} of {}", page.get(), total_pages.get())}
-                                </span>
-                                <div class="flex items-center gap-2">
-                                    <Button
-                                        appearance=ButtonAppearance::Secondary
-                                        size=ButtonSize::Small
-                                        disabled=Signal::derive(move || page.get() <= 1)
-                                        on_click=Callback::new(move |_| {
-                                            page.update(|p| *p = p.saturating_sub(1).max(1));
-                                        })
-                                    >
-                                        "Previous"
-                                    </Button>
-                                    <Button
-                                        appearance=ButtonAppearance::Secondary
-                                        size=ButtonSize::Small
-                                        disabled=Signal::derive(move || page.get() >= total_pages.get())
-                                        on_click=Callback::new(move |_| {
-                                            page.update(|p| *p = (*p + 1).min(total_pages.get()));
-                                        })
-                                    >
-                                        "Next"
-                                    </Button>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </Material>
+                    }.into_any(),
+                    None => view! { <div /> }.into_any(),
+                }}
+                </Suspense>
 
 
             // 1. Add / Edit Translation Modal
@@ -491,21 +579,23 @@ pub fn SiteConfigurationLocalization() -> impl IntoView {
                                     />
                                 </Field>
 
-                                {lang_fields.iter().map(|(lang_id, lang_name, lang_sig)| {
-                                    let is_default = lang_id == "en-US";
-                                    let label = if is_default {
-                                        format!("{lang_name} ({lang_id}) — Default / Placeholder *")
-                                    } else {
-                                        format!("{lang_name} ({lang_id}) — Leave blank for placeholder")
-                                    };
-                                    let sig = *lang_sig;
+                                {lang_fields.with_value(|fields| {
+                                    fields.iter().map(|(lang_id, lang_name, lang_sig)| {
+                                        let is_default = lang_id == "en-US";
+                                        let label = if is_default {
+                                            format!("{lang_name} ({lang_id}) — Default / Placeholder *")
+                                        } else {
+                                            format!("{lang_name} ({lang_id}) — Leave blank for placeholder")
+                                        };
+                                        let sig = *lang_sig;
 
-                                    view! {
-                                        <Field label=label>
-                                            <Input bind=sig />
-                                        </Field>
-                                    }
-                                }).collect_view()}
+                                        view! {
+                                            <Field label=label>
+                                                <Input bind=sig />
+                                            </Field>
+                                        }
+                                    }).collect_view()
+                                })}
 
                                 {move || form_error.get().map(|err| view! {
                                     <p class="text-sm text-red-500">{err}</p>
@@ -522,10 +612,12 @@ pub fn SiteConfigurationLocalization() -> impl IntoView {
                             <Button
                                 appearance=ButtonAppearance::Primary
                                 on_click=Callback::new(move |_| {
-                                    let values: BTreeMap<String, String> = lang_fields_save
-                                        .iter()
-                                        .map(|(id, _, sig)| (id.clone(), sig.get_untracked()))
-                                        .collect();
+                                    let values: BTreeMap<String, String> = lang_fields.with_value(|fields| {
+                                        fields
+                                            .iter()
+                                            .map(|(id, _, sig)| (id.clone(), sig.get_untracked()))
+                                            .collect()
+                                    });
                                     upsert_action.dispatch(UpsertTranslationInput {
                                         key: form_key.get_untracked(),
                                         values,
@@ -646,6 +738,5 @@ pub fn SiteConfigurationLocalization() -> impl IntoView {
                     </DialogBody>
                 </DialogSurface>
             </Dialog>
-        </div>
     }
 }

@@ -44,6 +44,22 @@ body, main {
 	flex-grow: 1;
 }
 
+.width-auto {
+	width: auto;
+}
+
+.orbital-scroll-area__content {
+	width: auto !important;
+}
+
+.orbital-data-table__scroll-host {
+	padding: var(--orb-space-block-lg) var(--orb-space-inline-lg);
+	background: var(--orb-color-surface-canvas);
+	color: var(--orb-color-text-primary);
+	border: var(--orb-stroke-thin) solid var(--orb-color-border-default);
+	border-radius: var(--orb-radius-md);
+}
+
 .left-0 {
 	left: 0 !important;
 }

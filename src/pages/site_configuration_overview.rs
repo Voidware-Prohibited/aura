@@ -12,6 +12,7 @@ use crate::components::aspira_overview_issues_summary::AspiraOverviewIssuesSumma
 use crate::components::icon_list_entry::IconListEntry;
 use crate::components::site_configuration_overview_environment::SiteConfigurationOverviewEnvironment;
 use crate::components::status_list_entry::StatusListEntry;
+use crate::components::system_update_bar::SystemUpdateBar;
 
 #[component]
 pub fn SiteConfigurationOverview() -> impl IntoView {
@@ -81,13 +82,7 @@ pub fn SiteConfigurationOverview() -> impl IntoView {
                     Some(Ok(_)) => view! {
 
                             <div class="content-flex-container">
-                                <MessageBar intent=MessageBarIntent::Info layout=MessageBarLayout::Multiline class="message-bar-info-update">
-                                    <MessageBarTitle>"An Aura Update is available"</MessageBarTitle>
-                                    <MessageBarBody>"Aura v0.0.1 has been released. Please update immediately."</MessageBarBody>
-                                    <MessageBarActions>
-                                        <Button size=ButtonSize::Small>"Update Now"</Button>
-                                    </MessageBarActions>
-                                </MessageBar>
+                                <SystemUpdateBar />
 
                                 <Material variant=MaterialVariant::Frost elevation=MaterialElevation::Resting>
                                     <div style="padding: 16px;">

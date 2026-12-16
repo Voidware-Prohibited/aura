@@ -26,6 +26,8 @@ nav-site-configuration-appearance = Appearance
 nav-site-configuration-regions = Regions
 nav-site-configuration-regions-add-region = Add Region
 nav-site-configuration-regions-edit-region = Edit Region
+nav-site-configuration-localization = Localization
+nav-site-configuration-translations = Translations
 
 title-general = General
 title-advanced = Advanced
