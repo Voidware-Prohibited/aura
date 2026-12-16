@@ -1,8 +1,9 @@
 ﻿use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, RwLock};
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
 use fluent_templates::{Loader, StaticLoader, static_loader};
+use serde::{Deserialize, Serialize};
 use unic_langid::LanguageIdentifier;
 
 
@@ -18,6 +19,42 @@ static_loader! {
 // Updated on SSR request / client hydration / UI save
 pub static DB_TRANSLATIONS: RwLock<Option<HashMap<String, HashMap<String, String>>>> =
     RwLock::new(None);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranslationRow {
+    pub key: String,
+    pub translations: BTreeMap<String, String>,
+    pub placeholder_languages: Vec<String>,
+    pub is_hardcoded: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpsertTranslationInput {
+    pub key: String,
+    pub values: BTreeMap<String, String>,
+    pub placeholder_language: String,
+}
+
+pub fn sync_db_translations_cache(rows: &[TranslationRow]) -> bool {
+    let mut map: HashMap<String, HashMap<String, String>> = HashMap::new();
+    for row in rows {
+        for (lang, val) in &row.translations {
+            if !val.is_empty() {
+                map.entry(lang.clone())
+                    .or_default()
+                    .insert(row.key.clone(), val.clone());
+            }
+        }
+    }
+    if let Ok(mut guard) = DB_TRANSLATIONS.write() {
+        if guard.as_ref() == Some(&map) {
+            return false;
+        }
+        *guard = Some(map);
+        return true;
+    }
+    false
+}
 
 pub struct DbFirstLoader;
 

@@ -38,22 +38,58 @@ use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
     load_prefs, persist_theme_effect, DensityWire, ThemeModeWire, ThemePrefs,
 };
-use crate::models::localization::COMBINED_TRANSLATIONS;
+use crate::models::localization::{sync_db_translations_cache, TranslationRow, COMBINED_TRANSLATIONS};
 use crate::models::localization::FTL_TRANSLATIONS;
+use crate::pages::site_configuration_localization::SiteConfigurationLocalization;
+use crate::server::localization::get_localization_rows;
 
-
+#[derive(Clone, Copy)]
+pub struct LocalizationStore {
+    pub rows: RwSignal<Vec<TranslationRow>>,
+    pub refresh_tick: RwSignal<u64>,
+}
 #[component]
 pub fn I18nProvider(children: Children) -> impl IntoView {
     let db_version = RwSignal::new(0u64);
+    let rows = RwSignal::new(Vec::<TranslationRow>::new());
+    let refresh_tick = RwSignal::new(0u64);
+
     provide_context(db_version);
-    
+    provide_context(LocalizationStore { rows, refresh_tick });
+
+    // 1. Initial load runs ONCE for SSR + hydration
+    let initial = OnceResource::new(get_localization_rows());
+    Effect::new(move |_| {
+        if let Some(Ok(data)) = initial.get() {
+            rows.set(data.clone());
+            if sync_db_translations_cache(&data) {
+                db_version.update(|n| *n += 1);
+            }
+        }
+    });
+
+    // 2. Explicit reload runs ONLY when refresh_tick > 0 (after Save or Delete)
+    let reload_action = Action::new(move |_: &()| async move { get_localization_rows().await });
+    Effect::new(move |_| {
+        if refresh_tick.get() > 0 {
+            reload_action.dispatch(());
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(Ok(data)) = reload_action.value().get() {
+            rows.set(data.clone());
+            if sync_db_translations_cache(&data) {
+                db_version.update(|n| *n += 1);
+            }
+        }
+    });
+
     leptos_fluent! {
         children: children(),
         locales: "./locales",
         languages: "./locales/languages.json5",
         translations: [FTL_TRANSLATIONS],
         default_language: "en-US",
-        // check_translations: "./src/**/*.rs",
         sync_html_tag_lang: true,
         initial_language_from_url_param: true,
         set_language_to_url_param: true,
@@ -218,6 +254,7 @@ pub fn App() -> impl IntoView {
                                                     <Route path=StaticSegment("addregion") view=SiteConfigurationServersAddRegion/>
                                                     <Route path=path!("editregion/:id") view=SiteConfigurationServersEditRegion/>
                                                     <Route path=StaticSegment("appearance") view=SiteConfigurationAppearance/>
+                                                    <Route path=StaticSegment("localization") view=SiteConfigurationLocalization/>
 
                                                     <ParentRoute path=StaticSegment("secrets") view=leptos_router::nested_router::Outlet>
                                                         <Route path=StaticSegment("") view=SiteConfigurationSecrets/>
