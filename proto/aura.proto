@@ -1,0 +1,77 @@
+﻿syntax = "proto3";
+package aura.control.v1;
+
+service ControlPlane {
+  // Initial bootstrap enrollment over TOFU/fingerprint-pinned TLS
+  rpc EnrollNode(EnrollNodeRequest) returns (EnrollNodeResponse);
+
+  // Unbatched priority channel for immediate administrative commands
+  rpc DispatchControlCommand(ControlCommand) returns (CommandAck);
+
+  // Persistent bidirectional stream for bulk telemetry and zero-downtime cert rotation
+  rpc ControlStream(stream NodeFrame) returns (stream ControlFrame);
+}
+
+message EnrollNodeRequest {
+  string setup_token = 1;
+  string node_id = 2;
+  string node_hostname = 3;
+  string cluster_id = 4;
+  string scope = 5;
+  string csr_pem = 6;
+}
+
+message EnrollNodeResponse {
+  string node_crt_pem = 1;
+  string ca_crt_pem = 2;
+  string cert_serial = 3;
+  string csr_pem = 4;
+}
+
+message ControlCommand {
+  string command_id = 1;
+  string target_node_id = 2;
+  string action = 3; // e.g., "RESTART", "REVOKE", "CONFIG_PUSH"
+  bytes payload = 4;
+}
+
+message CommandAck {
+  string command_id = 1;
+  bool accepted = 2;
+  string error = 3;
+}
+
+message OutboundEvent {
+  string event_id = 1;
+  string topic = 2;
+  int64 timestamp_ms = 3;
+  bytes payload = 4;
+}
+
+message EventBatch {
+  repeated OutboundEvent events = 1;
+}
+
+message RenewCertificateRequest {
+  string csr_pem = 1;
+}
+
+message RenewCertificateResponse {
+  string node_crt_pem = 1;
+  string ca_crt_pem = 2;
+  string cert_serial = 3;
+}
+
+message NodeFrame {
+  oneof payload {
+    EventBatch telemetry_batch = 1;
+    RenewCertificateRequest renew_cert = 2;
+  }
+}
+
+message ControlFrame {
+  oneof payload {
+    EventBatch outbound_batch = 1;
+    RenewCertificateResponse renewed_cert = 2;
+  }
+}

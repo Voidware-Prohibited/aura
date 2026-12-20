@@ -5,6 +5,7 @@ mod m20261124_000002_create_users;
 pub mod m20261207_000001_create_heartbeat_schedules;
 pub mod m20261212_000001_create_regions_cities_flags;
 pub mod create_fluent_translations;
+pub mod create_game_servers_and_clusters;
 
 pub struct Migrator;
 
@@ -16,6 +17,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261124_000002_create_users::Migration),
             Box::new(m20261212_000001_create_regions_cities_flags::Migration),
             Box::new(create_fluent_translations::Migration),
+            Box::new(create_game_servers_and_clusters::Migration),
         ]
     }
 }

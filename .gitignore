@@ -19,6 +19,9 @@ __dev_scripts/
 *.pem
 leptos.log
 Cargo.toml.tmp
+*.key
+*.crt
+*.pem
 
 .idea
 .sass-cache

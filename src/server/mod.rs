@@ -10,3 +10,4 @@ pub mod batcher;
 pub mod scheduler;
 pub mod regions;
 pub mod localization;
+pub mod game_servers;

@@ -18,6 +18,7 @@ use orbital_primitives::Switch;
 use orbital_theme::{set_density, set_theme_mode};
 use orbital_theme::{Density, OrbitalThemeProvider, Theme, ThemeMode};
 use crate::components;
+use crate::components::add_server_wizard_state::AddServerWizardShell;
 use crate::components::gameserver_shell::{GameServersSubShell};
 use crate::components::message_menu::{MessageCategory, MessageEntry, MessageMenu, MessageSeverity};
 use crate::components::nav_state::MenuNode;
@@ -32,7 +33,7 @@ use crate::pages::site_configuration_overview::SiteConfigurationOverview;
 use crate::pages::site_configuration_regions::{SiteConfigurationServersAddRegion, SiteConfigurationServersEditRegion, SiteConfigurationServersRegions};
 use crate::pages::site_configuration_secrets::SiteConfigurationSecrets;
 use crate::pages::site_configuration_secrets_add_hmac::AddHmac;
-use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServer, SiteConfigurationServersAddServerKey, SiteConfigurationServersAddServerSuccess, SiteConfigurationServersNewCluster};
+use crate::pages::site_configuration_servers::{SiteConfigurationServers, SiteConfigurationServersAddServerConnect, SiteConfigurationServersAddServerAuthenticate, SiteConfigurationServersAddServerBegin, SiteConfigurationServersAddServerTopology, SiteConfigurationServersNewCluster};
 use crate::pages::user_prefs::UserPrefs;
 use crate::pages::userprefs_appearance_page::UserPrefsAppearancePage;
 use crate::theme_prefs::{
@@ -40,6 +41,8 @@ use crate::theme_prefs::{
 };
 use crate::models::localization::{sync_db_translations_cache, TranslationRow, COMBINED_TRANSLATIONS};
 use crate::models::localization::FTL_TRANSLATIONS;
+use crate::pages::enrollment::EnrollmentPage;
+use crate::pages::nodes::{EditNodePage, NodesPage};
 use crate::pages::site_configuration_localization::SiteConfigurationLocalization;
 use crate::server::localization::get_localization_rows;
 
@@ -254,12 +257,21 @@ pub fn App() -> impl IntoView {
                                                     <Route path=StaticSegment("") view=SiteConfigurationOverview/>
                                                     <Route path=StaticSegment("general") view=ProtectedSiteConfig/>
                                                     <Route path=StaticSegment("instance") view=ProtectedSiteConfig/>
+                                                    <Route path=StaticSegment("nodes") view=NodesPage />
+                                                    <Route path=path!("/nodes/:id/edit") view=EditNodePage />
                                                     <ParentRoute path=StaticSegment("servers") view=leptos_router::nested_router::Outlet>
                                                         <Route path=StaticSegment("") view=SiteConfigurationServers/>
-                                                        <Route path=StaticSegment("add") view=SiteConfigurationServersAddServer/>
-                                                        <Route path=StaticSegment("addkey") view=SiteConfigurationServersAddServerKey/>
-                                                        <Route path=StaticSegment("success") view=SiteConfigurationServersAddServerSuccess/>
-                                                        <Route path=StaticSegment("import") view=SiteConfigurationServersAddServer/>
+                                                        <Route path=path!("enroll") view=EnrollmentPage />
+                                                        <ParentRoute path=StaticSegment("add") view=AddServerWizardShell>
+                                                            <Route path=StaticSegment("") view=SiteConfigurationServersAddServerBegin/>
+                                                            <Route path=StaticSegment("begin") view=SiteConfigurationServersAddServerBegin/>
+                                                            <Route path=StaticSegment("connect") view=SiteConfigurationServersAddServerConnect/>
+                                                            <Route path=StaticSegment("auth") view=SiteConfigurationServersAddServerAuthenticate/>
+                                                            <Route path=StaticSegment("topology") view=SiteConfigurationServersAddServerTopology/>
+                                                        </ParentRoute>
+                                                        <Route path=StaticSegment("addkey") view=SiteConfigurationServersAddServerAuthenticate/>
+                                                        <Route path=StaticSegment("success") view=SiteConfigurationServersAddServerTopology/>
+                                                        <Route path=StaticSegment("import") view=SiteConfigurationServersAddServerConnect/>
                                                         <Route path=StaticSegment("newcluster") view=SiteConfigurationServersNewCluster/>
                                                         // <Route path=StaticSegment("signup") view=crate::pages::signup::SignupPage/>
                                                     </ParentRoute>

@@ -5,3 +5,9 @@ pub mod heartbeat_schedule;
 pub mod regions;
 #[cfg(feature = "ssr")]
 pub mod localization;
+#[cfg(feature = "ssr")]
+pub mod game_server;
+pub mod game_server_tag;
+pub mod cluster;
+pub mod node_certificate;
+pub mod enrolled_node;

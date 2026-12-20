@@ -11,7 +11,22 @@ pub mod layout;
 mod theme_prefs;
 pub mod components;
 pub mod pages;
+#[cfg(feature = "ssr")]
+pub mod grpc;
+#[cfg(feature = "ssr")]
+pub mod security;
+#[cfg(feature = "ssr")]
+pub mod tls;
 
+#[cfg(feature = "ssr")]
+pub mod proto {
+    tonic::include_proto!("aura.control.v1");
+}
+
+#[cfg(feature = "ssr")]
+pub mod anima_proto {
+    tonic::include_proto!("anima.v1");
+}
 
 pub use app::{shell, App};
 
