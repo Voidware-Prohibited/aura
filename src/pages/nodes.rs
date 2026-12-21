@@ -1,12 +1,17 @@
-﻿use leptos::prelude::*;
+﻿use icondata as i;
+use leptos::prelude::*;
 use leptos_router::hooks::{use_navigate, use_params_map};
+
+use orbital::components::{Badge, Button, Caption2, Card, CardContent, CardHeader, Checkbox, Combobox, ComboboxBind, ComboboxOption, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Divider, Field, Icon, Input, Material, MessageBar, MessageBarIntent, Step, Stepper, Text, TextTag};
 use orbital::primitives::{
     CellAlign, ColumnType, ColumnWidth, DataRecord, DataTable, DataTableColumnDef,
     DataTableEvents, DataTableRowModel, DataTableSource, DataValue,
 };
+use orbital_base_components::{BadgeAppearance, ButtonAppearance, ButtonSize};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use leptos_fluent::tr;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EnrolledNodeDto {
@@ -23,6 +28,13 @@ pub struct EnrolledNodeDto {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClusterOptionDto {
+    pub id: i32,
+    pub name: String,
+    pub short_name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpdateNodePayload {
     pub node_id: String,
     pub display_name: String,
@@ -31,6 +43,55 @@ pub struct UpdateNodePayload {
     pub node_hostname: String,
     pub grpc_endpoint: String,
     pub scope: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnrollmentWizardPayload {
+    pub grpc_endpoint: String,
+    pub enrollment_token: String,
+    pub short_code: String,
+    pub display_name: String,
+    pub cluster_id: String,
+    pub node_hostname: String,
+    pub scope: String,
+}
+
+#[server(ListClusters, "/api")]
+pub async fn list_clusters() -> Result<Vec<ClusterOptionDto>, ServerFnError> {
+    use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
+
+    let db = expect_context::<DatabaseConnection>();
+    let rows = db
+        .query_all(Statement::from_string(
+            DatabaseBackend::Sqlite,
+            "SELECT id, name, short_name FROM clusters ORDER BY name ASC".to_string(),
+        ))
+        .await
+        .unwrap_or_default();
+
+    let mut out: Vec<ClusterOptionDto> = rows
+        .into_iter()
+        .filter_map(|r| {
+            let id: i32 = r.try_get("", "id").ok()?;
+            let name: String = r.try_get("", "name").ok()?;
+            let short_name: String = r.try_get("", "short_name").ok()?;
+            Some(ClusterOptionDto {
+                id,
+                name,
+                short_name,
+            })
+        })
+        .collect();
+
+    if out.is_empty() {
+        out.push(ClusterOptionDto {
+            id: 0,
+            name: "Default Cluster".into(),
+            short_name: "default".into(),
+        });
+    }
+
+    Ok(out)
 }
 
 #[server(ListEnrolledNodes, "/api")]
@@ -146,6 +207,257 @@ pub async fn get_enrolled_node(node_id: String) -> Result<EnrolledNodeDto, Serve
     })
 }
 
+#[server(CheckEnrollmentEndpoint, "/api")]
+pub async fn check_enrollment_endpoint(endpoint: String) -> Result<String, ServerFnError> {
+    use std::time::Duration;
+    use tokio::net::TcpStream;
+    use tokio::time::timeout;
+
+    let raw = endpoint.trim();
+    if raw.is_empty() {
+        return Err(ServerFnError::new("Enrollment endpoint is required."));
+    }
+
+    let stripped = raw
+        .strip_prefix("https://")
+        .or_else(|| raw.strip_prefix("http://"))
+        .unwrap_or(raw)
+        .trim_end_matches('/');
+
+    let (host, port) = stripped.rsplit_once(':').ok_or_else(|| {
+        ServerFnError::new("Endpoint must include host and port (e.g. 127.0.0.1:8443).")
+    })?;
+
+    let port_num: u16 = port
+        .parse()
+        .map_err(|_| ServerFnError::new("Invalid port number in enrollment endpoint."))?;
+
+    if host.trim().is_empty() || port_num == 0 {
+        return Err(ServerFnError::new("Invalid host or port."));
+    }
+
+    let connect_host = if host == "0.0.0.0" { "127.0.0.1" } else { host };
+    let addr = format!("{connect_host}:{port_num}");
+
+    timeout(Duration::from_secs(4), TcpStream::connect(&addr))
+        .await
+        .map_err(|_| ServerFnError::new(format!("Connection timed out reaching {addr}")))?
+        .map_err(|e| ServerFnError::new(format!("Unable to reach {addr}: {e}")))?;
+
+    Ok(connect_host.to_string())
+}
+
+#[server(VerifyEnrollmentKey, "/api")]
+pub async fn verify_enrollment_key(
+    endpoint: String,
+    enrollment_token: String,
+) -> Result<String, ServerFnError> {
+    let token = enrollment_token.trim();
+    if token.is_empty() {
+        return Err(ServerFnError::new("Enrollment key / token is required."));
+    }
+
+    let is_token_fmt = token.starts_with("token:") && token.contains(":sha256:");
+    let is_uri_fmt = token.starts_with("aura://enroll?");
+
+    if !is_token_fmt && !is_uri_fmt {
+        return Err(ServerFnError::new(
+            "Invalid key format. Expected token:<secret>:sha256:<fingerprint> or aura://enroll?...",
+        ));
+    }
+
+    let fingerprint_part = if let Some((_, fp)) = token.rsplit_once(":sha256:") {
+        fp.trim()
+    } else if let Some(query) = token.strip_prefix("aura://enroll?") {
+        query
+            .split('&')
+            .find_map(|kv| kv.strip_prefix("fp=").or_else(|| kv.strip_prefix("sha256=")))
+            .unwrap_or("")
+            .trim()
+    } else {
+        ""
+    };
+
+    let clean_fp = fingerprint_part.replace(':', "");
+    if clean_fp.len() != 64 || !clean_fp.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(ServerFnError::new(
+            "SHA-256 certificate fingerprint in key must be 64 hex characters.",
+        ));
+    }
+
+    let resolved_host = check_enrollment_endpoint(endpoint).await?;
+    Ok(resolved_host)
+}
+
+#[server(CompleteWizardEnrollment, "/api")]
+pub async fn complete_wizard_enrollment(
+    payload: EnrollmentWizardPayload,
+) -> Result<EnrolledNodeDto, ServerFnError> {
+    use crate::{
+        entities::{enrolled_node, node_certificate},
+        grpc::enrollment::enroll_remote_node,
+        security::ca::{CertMetadata, InternalCaService},
+    };
+    use sea_orm::{
+        ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel,
+        QueryFilter, QueryOrder, Set,
+    };
+    use std::sync::Arc;
+
+    let db = expect_context::<DatabaseConnection>();
+    let ca = expect_context::<Arc<InternalCaService>>();
+
+    let cluster_id = if payload.cluster_id.trim().is_empty() {
+        "default".to_string()
+    } else {
+        payload.cluster_id.trim().to_string()
+    };
+
+    let scope = if payload.scope.trim().is_empty() {
+        "game-node".to_string()
+    } else {
+        payload.scope.trim().to_string()
+    };
+
+    let initial_hostname = if payload.node_hostname.trim().is_empty() {
+        payload
+            .grpc_endpoint
+            .trim()
+            .split(':')
+            .next()
+            .unwrap_or("node")
+            .to_string()
+    } else {
+        payload.node_hostname.trim().to_string()
+    };
+
+    let metadata = CertMetadata {
+        node_id: String::new(),
+        node_hostname: initial_hostname.clone(),
+        cluster_id: cluster_id.clone(),
+        scope: scope.clone(),
+        enrolled_by_user_id: String::new(),
+    };
+
+    let _bundle = enroll_remote_node(
+        payload.grpc_endpoint.trim(),
+        payload.enrollment_token.trim(),
+        metadata,
+        &ca,
+        &db,
+    )
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let issued_cert = node_certificate::Entity::find()
+        .filter(node_certificate::Column::RevokedAt.is_null())
+        .order_by_desc(node_certificate::Column::IssuedAt)
+        .one(&db)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let (resolved_node_id, resolved_hostname, resolved_serial) = if let Some(cert) = issued_cert {
+        (cert.node_id, cert.node_hostname, cert.cert_serial)
+    } else {
+        (
+            initial_hostname.clone(),
+            initial_hostname,
+            "unknown".to_string(),
+        )
+    };
+
+    let short_code = if payload.short_code.trim().is_empty() {
+        resolved_node_id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .take(6)
+            .collect::<String>()
+            .to_uppercase()
+    } else {
+        payload.short_code.trim().to_uppercase()
+    };
+
+    let display_name = if payload.display_name.trim().is_empty() {
+        resolved_hostname.clone()
+    } else {
+        payload.display_name.trim().to_string()
+    };
+
+    let hostname = if payload.node_hostname.trim().is_empty() {
+        resolved_hostname
+    } else {
+        payload.node_hostname.trim().to_string()
+    };
+
+    let now = chrono::Utc::now();
+    let dto = if let Some(existing) = enrolled_node::Entity::find_by_id(&resolved_node_id)
+        .one(&db)
+        .await
+        .map_err(|e| ServerFnError::new(e.to_string()))?
+    {
+        let mut active = existing.into_active_model();
+        active.display_name = Set(display_name);
+        active.short_code = Set(short_code);
+        active.cluster_id = Set(cluster_id);
+        active.node_hostname = Set(hostname);
+        active.grpc_endpoint = Set(payload.grpc_endpoint.trim().to_string());
+        active.scope = Set(scope);
+        active.active_cert_serial = Set(resolved_serial);
+        active.status = Set("enrolled".into());
+        active.updated_at = Set(now);
+        let saved = active
+            .update(&db)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+        EnrolledNodeDto {
+            node_id: saved.node_id,
+            display_name: saved.display_name,
+            short_code: saved.short_code,
+            cluster_id: saved.cluster_id,
+            node_hostname: saved.node_hostname,
+            grpc_endpoint: saved.grpc_endpoint,
+            scope: saved.scope,
+            active_cert_serial: saved.active_cert_serial,
+            status: saved.status,
+            updated_at: saved.updated_at.format("%Y-%m-%d %H:%M UTC").to_string(),
+        }
+    } else {
+        let model = enrolled_node::ActiveModel {
+            node_id: Set(resolved_node_id),
+            display_name: Set(display_name),
+            short_code: Set(short_code),
+            cluster_id: Set(cluster_id),
+            node_hostname: Set(hostname),
+            grpc_endpoint: Set(payload.grpc_endpoint.trim().to_string()),
+            scope: Set(scope),
+            active_cert_serial: Set(resolved_serial),
+            status: Set("enrolled".into()),
+            created_at: Set(now),
+            updated_at: Set(now),
+        };
+        let saved = model
+            .insert(&db)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+        EnrolledNodeDto {
+            node_id: saved.node_id,
+            display_name: saved.display_name,
+            short_code: saved.short_code,
+            cluster_id: saved.cluster_id,
+            node_hostname: saved.node_hostname,
+            grpc_endpoint: saved.grpc_endpoint,
+            scope: saved.scope,
+            active_cert_serial: saved.active_cert_serial,
+            status: saved.status,
+            updated_at: saved.updated_at.format("%Y-%m-%d %H:%M UTC").to_string(),
+        }
+    };
+
+    Ok(dto)
+}
+
 #[server(UpdateEnrolledNode, "/api")]
 pub async fn update_enrolled_node(payload: UpdateNodePayload) -> Result<(), ServerFnError> {
     use crate::entities::enrolled_node;
@@ -253,18 +565,127 @@ fn node_to_row_model(node: &EnrolledNodeDto) -> DataTableRowModel {
     })
 }
 
+/// Modal component for viewing a single node's full enrollment metadata.
 #[component]
-pub fn NodesPage() -> impl IntoView {
-    let nodes_resource = Resource::new(|| (), |_| async move { list_enrolled_nodes().await });
-    let table_items: RwSignal<Vec<DataTableRowModel>> = RwSignal::new(Vec::new());
+pub fn ViewNodeModal(
+    open: RwSignal<bool>,
+    node: RwSignal<Option<EnrolledNodeDto>>,
+    on_edit: Callback<String>,
+    on_request_delete: Callback<EnrolledNodeDto>,
+) -> impl IntoView {
+    Effect::new(move |_| {
+        if !open.get() {
+            node.set(None);
+        }
+    });
 
-    // View node modal state
-    let (viewing_node, set_viewing_node) = signal(Option::<EnrolledNodeDto>::None);
+    view! {
+        <Dialog open=open>
+            <DialogSurface>
+                <DialogBody>
+                    <DialogTitle>
+                        {move || node.get().map(|n| view! {
+                            <div class="orb-flex orb-items-center orb-gap-2">
+                                <Badge appearance=BadgeAppearance::Ghost>{n.short_code}</Badge>
+                                <span>{n.display_name}</span>
+                            </div>
+                        })}
+                    </DialogTitle>
 
-    // Delete confirmation modal state
-    let (deleting_node, set_deleting_node) = signal(Option::<EnrolledNodeDto>::None);
-    let (revoke_on_delete, set_revoke_on_delete) = signal(true);
+                    <DialogContent>
+                        {move || node.get().map(|n| view! {
+                            <div class="orb-grid orb-grid-cols-2 orb-gap-4 orb-text-sm orb-py-2">
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Node ID"</div>
+                                    <div class="orb-font-mono">{n.node_id}</div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Cluster"</div>
+                                    <div><Badge appearance=BadgeAppearance::Outline>{n.cluster_id}</Badge></div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Hostname"</div>
+                                    <div class="orb-font-mono">{n.node_hostname}</div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"gRPC Endpoint"</div>
+                                    <div class="orb-font-mono">{n.grpc_endpoint}</div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Scope"</div>
+                                    <div>{n.scope}</div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Status"</div>
+                                    <div><Badge appearance=BadgeAppearance::Filled>{n.status}</Badge></div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Active Cert Serial"</div>
+                                    <div class="orb-font-mono orb-text-xs">{n.active_cert_serial}</div>
+                                </div>
+                                <div>
+                                    <div class="orb-text-xs orb-opacity-70">"Last Updated"</div>
+                                    <div>{n.updated_at}</div>
+                                </div>
+                            </div>
+                        })}
+                    </DialogContent>
+
+                    <DialogActions>
+                        <Button
+                            appearance=ButtonAppearance::Secondary
+                            icon=i::LuX
+                            on_click=Callback::new(move |_| open.set(false))
+                        >
+                            "Close"
+                        </Button>
+                        <Button
+                            appearance=ButtonAppearance::Primary
+                            icon=i::LuPencil
+                            on_click=Callback::new(move |_| {
+                                if let Some(n) = node.get_untracked() {
+                                    open.set(false);
+                                    on_edit.run(n.node_id);
+                                }
+                            })
+                        >
+                            "Edit Server"
+                        </Button>
+                        <Button
+                            appearance=ButtonAppearance::Subtle
+                            icon=i::LuTrash2
+                            on_click=Callback::new(move |_| {
+                                if let Some(n) = node.get_untracked() {
+                                    open.set(false);
+                                    on_request_delete.run(n);
+                                }
+                            })
+                        >
+                            "Delete"
+                        </Button>
+                    </DialogActions>
+                </DialogBody>
+            </DialogSurface>
+        </Dialog>
+    }
+}
+
+/// Modal component for confirming server deletion and optional CRL certificate revocation.
+#[component]
+pub fn DeleteNodeModal(
+    open: RwSignal<bool>,
+    node: RwSignal<Option<EnrolledNodeDto>>,
+    on_deleted: Callback<()>,
+) -> impl IntoView {
+    let revoke_on_delete = RwSignal::new(true);
     let (delete_error, set_delete_error) = signal(Option::<String>::None);
+
+    Effect::new(move |_| {
+        if !open.get() {
+            node.set(None);
+            set_delete_error.set(None);
+        }
+    });
 
     let delete_action = Action::new(move |(node_id, revoke): &(String, bool)| {
         let node_id = node_id.clone();
@@ -276,15 +697,88 @@ pub fn NodesPage() -> impl IntoView {
         if let Some(res) = delete_action.value().get() {
             match res {
                 Ok(()) => {
-                    set_deleting_node.set(None);
-                    set_viewing_node.set(None);
                     set_delete_error.set(None);
-                    nodes_resource.refetch();
+                    open.set(false);
+                    on_deleted.run(());
                 }
                 Err(e) => set_delete_error.set(Some(e.to_string())),
             }
         }
     });
+
+    view! {
+        <Dialog open=open>
+            <DialogSurface>
+                <DialogBody>
+                    <DialogTitle>
+                        "Delete Enrolled Server"
+                    </DialogTitle>
+
+                    <DialogContent>
+                        <div class="orb-space-y-4 orb-py-2">
+                            <p class="orb-text-sm">
+                                {move || node.get().map(|target| {
+                                    format!(
+                                        "Are you sure you want to remove {} [{}] ({}) from Aura?",
+                                        target.display_name, target.short_code, target.node_id
+                                    )
+                                }).unwrap_or_default()}
+                            </p>
+
+                            <Show when=move || delete_error.get().is_some()>
+                                <MessageBar intent=MessageBarIntent::Error>
+                                    {move || delete_error.get().unwrap_or_default()}
+                                </MessageBar>
+                            </Show>
+
+                            <Checkbox
+                                checked=revoke_on_delete
+                                label="Also revoke active mTLS certificates in CRL immediately"
+                            />
+                        </div>
+                    </DialogContent>
+
+                    <DialogActions>
+                        <Button
+                            appearance=ButtonAppearance::Secondary
+                            icon=i::LuX
+                            on_click=Callback::new(move |_| {
+                                set_delete_error.set(None);
+                                open.set(false);
+                            })
+                        >
+                            "Cancel"
+                        </Button>
+                        <Button
+                            appearance=ButtonAppearance::Primary
+                            icon=i::LuTrash2
+                            disabled=Signal::derive(move || delete_action.pending().get())
+                            on_click=Callback::new(move |_| {
+                                if let Some(target) = node.get_untracked() {
+                                    delete_action.dispatch((target.node_id, revoke_on_delete.get_untracked()));
+                                }
+                            })
+                        >
+                            {move || if delete_action.pending().get() { "Deleting..." } else { "Confirm Delete" }}
+                        </Button>
+                    </DialogActions>
+                </DialogBody>
+            </DialogSurface>
+        </Dialog>
+    }
+}
+
+#[component]
+pub fn NodesPage() -> impl IntoView {
+    let navigate = use_navigate();
+    let nodes_resource = Resource::new(|| (), |_| async move { list_enrolled_nodes().await });
+    let table_items: RwSignal<Vec<DataTableRowModel>> = RwSignal::new(Vec::new());
+
+    let view_modal_open = RwSignal::new(false);
+    let viewing_node = RwSignal::new(Option::<EnrolledNodeDto>::None);
+
+    let delete_modal_open = RwSignal::new(false);
+    let deleting_node = RwSignal::new(Option::<EnrolledNodeDto>::None);
 
     let all_nodes = Memo::new(move |_| {
         nodes_resource
@@ -308,7 +802,8 @@ pub fn NodesPage() -> impl IntoView {
             .into_iter()
             .find(|n| n.node_id == node_id)
         {
-            set_viewing_node.set(Some(node));
+            viewing_node.set(Some(node));
+            view_modal_open.set(true);
         }
     };
 
@@ -318,11 +813,15 @@ pub fn NodesPage() -> impl IntoView {
             .into_iter()
             .find(|n| n.node_id == node_id)
         {
-            set_delete_error.set(None);
-            set_revoke_on_delete.set(true);
-            set_deleting_node.set(Some(node));
+            deleting_node.set(Some(node));
+            delete_modal_open.set(true);
         }
     };
+
+    let nav_edit = navigate.clone();
+    let go_to_edit = Callback::new(move |node_id: String| {
+        nav_edit(&format!("/config/nodes/{node_id}/edit"), Default::default());
+    });
 
     let columns = vec![
         DataTableColumnDef {
@@ -340,17 +839,16 @@ pub fn NodesPage() -> impl IntoView {
                     .map(|v| v.display_string())
                     .unwrap_or_default();
                 view! {
-                    <button
-                        type="button"
-                        class="orb-badge orb-font-mono orb-cursor-pointer hover:orb-opacity-80"
-                        title="View server details"
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        size=ButtonSize::Small
                         on:click=move |ev| {
                             ev.stop_propagation();
                             open_view_by_id(id_for_view.clone());
                         }
                     >
-                        {code}
-                    </button>
+                        <Badge appearance=BadgeAppearance::Ghost>{code}</Badge>
+                    </Button>
                 }
                     .into_any()
             })),
@@ -378,17 +876,16 @@ pub fn NodesPage() -> impl IntoView {
                 let id_for_view = record.id.clone();
                 let label = record.id.clone();
                 view! {
-                    <button
-                        type="button"
-                        class="orb-btn orb-btn-link orb-btn-xs orb-font-mono orb-p-0 orb-text-left"
-                        title="View server details"
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        size=ButtonSize::Small
                         on:click=move |ev| {
                             ev.stop_propagation();
                             open_view_by_id(id_for_view.clone());
                         }
                     >
-                        {label}
-                    </button>
+                        <span class="orb-font-mono">{label}</span>
+                    </Button>
                 }
                     .into_any()
             })),
@@ -407,7 +904,7 @@ pub fn NodesPage() -> impl IntoView {
                     .get("cluster_id")
                     .map(|v| v.display_string())
                     .unwrap_or_default();
-                view! { <span class="orb-badge orb-badge-outline">{cluster}</span> }.into_any()
+                view! { <Badge appearance=BadgeAppearance::Outline>{cluster}</Badge> }.into_any()
             })),
             ..Default::default()
         },
@@ -444,7 +941,7 @@ pub fn NodesPage() -> impl IntoView {
                     .get("status")
                     .map(|v| v.display_string())
                     .unwrap_or_default();
-                view! { <span class="orb-badge orb-badge-success">{status}</span> }.into_any()
+                view! { <Badge appearance=BadgeAppearance::Filled>{status}</Badge> }.into_any()
             })),
             ..Default::default()
         },
@@ -454,29 +951,35 @@ pub fn NodesPage() -> impl IntoView {
             col_type: ColumnType::Actions,
             sortable: false,
             filterable: false,
-            width: ColumnWidth::Fixed(165.0),
+            width: ColumnWidth::Fixed(185.0),
             align: CellAlign::Right,
             cell_view: Some(Arc::new(move |record: DataRecord| {
-                let edit_href = format!("/config/nodes/{}/edit", record.id);
+                let id_for_edit = record.id.clone();
                 let id_for_delete = record.id.clone();
+                let edit_cb = go_to_edit;
                 view! {
                     <div
-                        class="orb-flex orb-items-center orb-justify-end orb-gap-2"
+                        class="inline-flex items-center justify-end gap-1"
                         on:click=move |ev| ev.stop_propagation()
                     >
-                        <a
-                            href=edit_href
-                            class="orb-btn orb-btn-sm orb-btn-secondary"
+                        <Button
+                            appearance=ButtonAppearance::Subtle
+                            size=ButtonSize::Small
+                            attr:aria-label="Edit"
+                            attr:title="Edit"
+                            on:click=move |_| edit_cb.run(id_for_edit.clone())
                         >
-                            "Edit"
-                        </a>
-                        <button
-                            type="button"
-                            class="orb-btn orb-btn-sm orb-btn-danger"
+                            <Icon icon=icondata::AiEditOutlined />
+                        </Button>
+                        <Button
+                            appearance=ButtonAppearance::Subtle
+                            size=ButtonSize::Small
+                            attr:aria-label="Delete"
+                            attr:title="Delete"
                             on:click=move |_| open_delete_by_id(id_for_delete.clone())
                         >
-                            "Delete"
-                        </button>
+                            <Icon icon=icondata::AiDeleteOutlined />
+                        </Button>
                     </div>
                 }
                     .into_any()
@@ -493,196 +996,494 @@ pub fn NodesPage() -> impl IntoView {
     };
 
     let data_source = DataTableSource::client_signal(table_items);
+    let nav_enroll = navigate.clone();
 
     view! {
-        <div class="orb-container orb-p-6 orb-space-y-6">
-            <div class="orb-flex orb-items-center orb-justify-between orb-gap-4">
+        <div class="content-flex-container">
+            <Material>
+                <div style="padding: 16px">
+                    <div class="orb-flex orb-items-center orb-justify-between orb-gap-4">
+                        <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
+                            {move || tr!("nav-site-configuration-translations")}
+                        </h3>
+                        <Divider />
+
+                        <Text tag=TextTag::P block=true>"Manage cluster assignments, server display names, short codes, and mTLS enrollment lifecycle."</Text>
+
+                        <div style="display: flex; margin: 16px 0;">
+                            <div style="display: inline-flex; flex-grow: 1; gap: 16px; justify-content: end;">
+                                <Button icon=icondata::BiImportRegular
+                                    appearance=ButtonAppearance::Secondary
+                                >
+                                    "Mass Enroll Servers"
+                                </Button>
+                                <a class="link-pseudobutton secondary" href="/config/nodes/enroll/"><Icon class="link-pseudobutton-icon" icon=icondata::AiPlusOutlined />"Enroll Server"</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Suspense fallback=move || view! { <div class="orb-p-4">"Loading enrolled servers..."</div> }>
+                        {move || {
+                            if let Some(Err(err)) = nodes_resource.get() {
+                                return view! {
+                                    <MessageBar intent=MessageBarIntent::Error>
+                                        {format!("Failed to load enrolled servers: {err}")}
+                                    </MessageBar>
+                                }.into_any();
+                            }
+
+                            view! {
+                                <DataTable
+                                    columns=columns.clone()
+                                    data_source=data_source.clone()
+                                    items=table_items
+                                />
+                            }.into_any()
+                        }}
+                    </Suspense>
+                </div>
+            </Material>
+        </div>
+
+        <ViewNodeModal
+            open=view_modal_open
+            node=viewing_node
+            on_edit=go_to_edit
+            on_request_delete=Callback::new(move |n: EnrolledNodeDto| {
+                deleting_node.set(Some(n));
+                delete_modal_open.set(true);
+            })
+        />
+
+        <DeleteNodeModal
+            open=delete_modal_open
+            node=deleting_node
+            on_deleted=Callback::new(move |_| {
+                view_modal_open.set(false);
+                nodes_resource.refetch();
+            })
+        />
+    }
+}
+
+/// Multi-step enrollment wizard reachable directly via `/config/nodes/enroll`.
+/// Starts at step 0 ("Before You Start") and manages subsequent steps internally via state.
+#[component]
+pub fn EnrollNodeWizardPage() -> impl IntoView {
+    let navigate = use_navigate();
+    let step = RwSignal::new(0u32);
+
+    let grpc_endpoint = RwSignal::new(String::new());
+    let enrollment_token = RwSignal::new(String::new());
+    let short_code = RwSignal::new(String::new());
+    let display_name = RwSignal::new(String::new());
+    let cluster_input_value = RwSignal::new("Default Cluster (default)".to_string());
+    let selected_clusters = RwSignal::new(vec!["default".to_string()]);
+    let node_hostname = RwSignal::new(String::new());
+    let scope = RwSignal::new("game-node".to_string());
+
+    let (step_error, set_step_error) = signal(Option::<String>::None);
+
+    let clusters_resource = Resource::new(|| (), |_| async move { list_clusters().await });
+
+    let cluster_options = Memo::new(move |_| {
+        clusters_resource
+            .get()
+            .and_then(|res| res.ok())
+            .unwrap_or_else(|| {
+                vec![ClusterOptionDto {
+                    id: 0,
+                    name: "Default Cluster".into(),
+                    short_name: "default".into(),
+                }]
+            })
+    });
+
+    let check_endpoint_action = Action::new(move |ep: &String| {
+        let ep = ep.clone();
+        async move { check_enrollment_endpoint(ep).await }
+    });
+
+    Effect::new(move |_| {
+        if let Some(res) = check_endpoint_action.value().get() {
+            match res {
+                Ok(resolved_host) => {
+                    set_step_error.set(None);
+                    if node_hostname.get_untracked().trim().is_empty() {
+                        node_hostname.set(resolved_host);
+                    }
+                    step.set(2);
+                }
+                Err(e) => set_step_error.set(Some(e.to_string())),
+            }
+        }
+    });
+
+    let verify_key_action = Action::new(move |(ep, tok): &(String, String)| {
+        let ep = ep.clone();
+        let tok = tok.clone();
+        async move { verify_enrollment_key(ep, tok).await }
+    });
+
+    Effect::new(move |_| {
+        if let Some(res) = verify_key_action.value().get() {
+            match res {
+                Ok(resolved_host) => {
+                    set_step_error.set(None);
+                    if node_hostname.get_untracked().trim().is_empty() {
+                        node_hostname.set(resolved_host);
+                    }
+                    step.set(3);
+                }
+                Err(e) => set_step_error.set(Some(e.to_string())),
+            }
+        }
+    });
+
+    let enroll_action = Action::new(move |payload: &EnrollmentWizardPayload| {
+        let payload = payload.clone();
+        async move { complete_wizard_enrollment(payload).await }
+    });
+
+    let nav_after_enroll = navigate.clone();
+    Effect::new(move |_| {
+        if let Some(res) = enroll_action.value().get() {
+            match res {
+                Ok(_) => {
+                    set_step_error.set(None);
+                    nav_after_enroll("/config/nodes", Default::default());
+                }
+                Err(e) => set_step_error.set(Some(e.to_string())),
+            }
+        }
+    });
+
+    let wizard_steps = vec![
+        Step {
+            label: "Before You Start".into(),
+            status: Default::default(),
+            message: Some("Prerequisites & network checklist".into()),
+        },
+        Step {
+            label: "Connection".into(),
+            status: Default::default(),
+            message: Some("Validate enrollment endpoint".into()),
+        },
+        Step {
+            label: "Authentication".into(),
+            status: Default::default(),
+            message: Some("Verify enrollment key & fingerprint".into()),
+        },
+        Step {
+            label: "Topology".into(),
+            status: Default::default(),
+            message: Some("Assign code, display name & cluster".into()),
+        },
+    ];
+
+    let nav_cancel = navigate.clone();
+    let step_signal: Signal<u32> = step.into();
+
+    view! {
+        <div class="content-flex-container">
+            <div class="orb-flex orb-items-center orb-justify-between">
                 <div>
-                    <h1 class="orb-text-2xl orb-font-bold">"Enrolled Servers"</h1>
+                    <h1 class="orb-text-2xl orb-font-bold">"Enroll Game Server"</h1>
                     <p class="orb-text-sm orb-opacity-75">
-                        "Manage cluster assignments, server display names, short codes, and mTLS enrollment lifecycle."
+                        "Complete the guided mTLS bootstrap and cluster topology assignment."
                     </p>
                 </div>
-                <div class="orb-flex orb-items-center orb-gap-3">
-                    <a href="/config/servers/enroll" class="orb-btn orb-btn-primary">
-                        "+ Enroll Server"
-                    </a>
-                </div>
+                <Button
+                    appearance=ButtonAppearance::Secondary
+                    icon=i::LuArrowLeft
+                    on:click=move |_| nav_cancel("/config/nodes", Default::default())
+                >
+                    "Back to Servers"
+                </Button>
             </div>
 
-            <Suspense fallback=move || view! { <div class="orb-p-4">"Loading enrolled servers..."</div> }>
-                {move || {
-                    if let Some(Err(err)) = nodes_resource.get() {
-                        return view! {
-                            <div class="orb-alert orb-alert-error">
-                                {format!("Failed to load enrolled servers: {err}")}
-                            </div>
-                        }.into_any();
-                    }
+            <Stepper vertical=false steps=wizard_steps progress=step_signal />
 
-                    view! {
-                        <DataTable
-                            columns=columns.clone()
-                            data_source=data_source.clone()
-                            items=table_items
-                            data_table_events=data_table_events.clone()
-                        />
-                    }.into_any()
-                }}
-            </Suspense>
+            <Show when=move || step_error.get().is_some()>
+                <MessageBar intent=MessageBarIntent::Error>
+                    {move || step_error.get().unwrap_or_default()}
+                </MessageBar>
+            </Show>
 
-            // View Node Modal Dialog
-            {move || viewing_node.get().map(|node| {
-                let edit_href = format!("/nodes/{}/edit", node.node_id);
-                let node_for_delete = node.clone();
-                view! {
-                    <div
-                        class="orb-modal-backdrop"
-                        on:click=move |_| set_viewing_node.set(None)
-                    >
-                        <div
-                            class="orb-modal orb-max-w-lg orb-w-full orb-p-6 orb-space-y-4"
-                            on:click=move |ev| ev.stop_propagation()
-                        >
-                            <div class="orb-flex orb-items-center orb-justify-between">
-                                <div class="orb-flex orb-items-center orb-gap-2">
-                                    <span class="orb-badge orb-font-mono">{node.short_code.clone()}</span>
-                                    <h2 class="orb-text-lg orb-font-bold">{node.display_name.clone()}</h2>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-ghost orb-btn-sm"
-                                    on:click=move |_| set_viewing_node.set(None)
-                                >
-                                    "✕"
-                                </button>
-                            </div>
-
-                            <div class="orb-grid orb-grid-cols-2 orb-gap-3 orb-text-sm">
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Node ID"</div>
-                                    <div class="orb-font-mono">{node.node_id.clone()}</div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Cluster"</div>
-                                    <div><span class="orb-badge orb-badge-outline">{node.cluster_id.clone()}</span></div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Hostname"</div>
-                                    <div class="orb-font-mono">{node.node_hostname.clone()}</div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"gRPC Endpoint"</div>
-                                    <div class="orb-font-mono">{node.grpc_endpoint.clone()}</div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Scope"</div>
-                                    <div>{node.scope.clone()}</div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Status"</div>
-                                    <div><span class="orb-badge orb-badge-success">{node.status.clone()}</span></div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Active Cert Serial"</div>
-                                    <div class="orb-font-mono orb-text-xs">{node.active_cert_serial.clone()}</div>
-                                </div>
-                                <div>
-                                    <div class="orb-text-xs orb-opacity-70">"Last Updated"</div>
-                                    <div>{node.updated_at.clone()}</div>
-                                </div>
-                            </div>
-
-                            <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-2">
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-secondary"
-                                    on:click=move |_| set_viewing_node.set(None)
-                                >
-                                    "Close"
-                                </button>
-                                <a
-                                    href=edit_href
-                                    class="orb-btn orb-btn-primary"
-                                    on:click=move |_| set_viewing_node.set(None)
-                                >
-                                    "Edit Server"
-                                </a>
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-danger"
-                                    on:click=move |_| {
-                                        set_delete_error.set(None);
-                                        set_revoke_on_delete.set(true);
-                                        set_deleting_node.set(Some(node_for_delete.clone()));
-                                    }
-                                >
-                                    "Delete"
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                }
-            })}
-
-            // Delete Confirmation Modal
-            {move || deleting_node.get().map(|target| {
-                let target_id = target.node_id.clone();
-                let target_name = target.display_name.clone();
-                let target_code = target.short_code.clone();
-                view! {
-                    <div
-                        class="orb-modal-backdrop"
-                        on:click=move |_| set_deleting_node.set(None)
-                    >
-                        <div
-                            class="orb-modal orb-max-w-md orb-w-full orb-p-6 orb-space-y-4"
-                            on:click=move |ev| ev.stop_propagation()
-                        >
-                            <h2 class="orb-text-lg orb-font-bold">"Delete Enrolled Server"</h2>
+            // Step 1: What you need before you start
+            <Show when=move || step.get() == 0>
+                <Card>
+                    <CardHeader>
+                        <h2 class="orb-text-lg orb-font-bold">"Step 1: What You Need Before You Start"</h2>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="orb-space-y-4">
                             <p class="orb-text-sm">
-                                {format!(
-                                    "Are you sure you want to remove {} [{}] ({}) from Aura?",
-                                    target_name, target_code, target_id
-                                )}
+                                "Before enrolling a new node into the Aura control plane, verify that you have the following ready:"
                             </p>
+                            <ul class="orb-list-disc orb-pl-5 orb-space-y-2 orb-text-sm">
+                                <li>
+                                    <strong>"Reachable Bootstrap Endpoint: "</strong>
+                                    "The Anima node's bootstrap gRPC address and port (for example, "
+                                    <code class="orb-font-mono">"10.0.1.42:8443"</code>
+                                    ") reachable from the Aura server."
+                                </li>
+                                <li>
+                                    <strong>"Bootstrap Enrollment Key: "</strong>
+                                    "The one-time setup token and SHA-256 certificate fingerprint printed by the Anima node on startup ("
+                                    <code class="orb-font-mono">"token:<secret>:sha256:<hex>"</code>
+                                    ")."
+                                </li>
+                                <li>
+                                    <strong>"Cluster & Naming Plan: "</strong>
+                                    "A short server code (such as "
+                                    <code class="orb-font-mono">"USE1-01"</code>
+                                    "), human-readable display name, and target cluster assignment."
+                                </li>
+                            </ul>
 
-                            {move || delete_error.get().map(|err| view! {
-                                <div class="orb-alert orb-alert-error">{err}</div>
-                            })}
-
-                            <label class="orb-flex orb-items-center orb-gap-2 orb-text-sm">
-                                <input
-                                    type="checkbox"
-                                    prop:checked=revoke_on_delete
-                                    on:change=move |ev| set_revoke_on_delete.set(event_target_checked(&ev))
-                                />
-                                <span>"Also revoke active mTLS certificates in CRL immediately"</span>
-                            </label>
-
-                            <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-2">
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-secondary"
-                                    on:click=move |_| set_deleting_node.set(None)
-                                >
-                                    "Cancel"
-                                </button>
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-danger"
-                                    disabled=move || delete_action.pending().get()
+                            <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-4">
+                                <Button
+                                    appearance=ButtonAppearance::Primary
+                                    icon=i::LuArrowRight
                                     on:click=move |_| {
-                                        delete_action.dispatch((target_id.clone(), revoke_on_delete.get()));
+                                        set_step_error.set(None);
+                                        step.set(1);
                                     }
                                 >
-                                    {move || if delete_action.pending().get() { "Deleting..." } else { "Confirm Delete" }}
-                                </button>
+                                    "Start Enrollment"
+                                </Button>
                             </div>
                         </div>
-                    </div>
-                }
-            })}
+                    </CardContent>
+                </Card>
+            </Show>
+
+            // Step 2: Connection
+            <Show when=move || step.get() == 1>
+                <Card>
+                    <CardHeader>
+                        <h2 class="orb-text-lg orb-font-bold">"Step 2: Connection & Endpoint Verification"</h2>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="orb-space-y-4">
+                            <Field
+                                label="Enrollment Endpoint (host:port)"
+                                required=true
+                            >
+                                <Input
+                                    bind=grpc_endpoint
+                                    attr:placeholder="e.g. 127.0.0.1:8443 or node-01.internal:8443"
+                                />
+                                <Caption2>"Aura will test TCP reachability to the node's bootstrap listener before proceeding."</Caption2>
+                            </Field>
+
+                            <div class="orb-flex orb-justify-between orb-pt-4">
+                                <Button
+                                    appearance=ButtonAppearance::Secondary
+                                    icon=i::LuArrowLeft
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        step.set(0);
+                                    }
+                                >
+                                    "Back"
+                                </Button>
+                                <Button
+                                    appearance=ButtonAppearance::Primary
+                                    icon=i::LuWifi
+                                    disabled=Signal::derive(move || check_endpoint_action.pending().get())
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        check_endpoint_action.dispatch(grpc_endpoint.get());
+                                    }
+                                >
+                                    {move || if check_endpoint_action.pending().get() {
+                                        "Checking Endpoint..."
+                                    } else {
+                                        "Verify Endpoint & Continue"
+                                    }}
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </Show>
+
+            // Step 3: Authentication
+            <Show when=move || step.get() == 2>
+                <Card>
+                    <CardHeader>
+                        <h2 class="orb-text-lg orb-font-bold">"Step 3: Authentication & Fingerprint Pinning"</h2>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="orb-space-y-4">
+                            <Field
+                                label="Bootstrap Enrollment Key"
+                                required=true
+                            >
+                                <Input
+                                    bind=enrollment_token
+                                    attr:placeholder="token:...:sha256:..."
+                                />
+                                <Caption2>"Paste the token:<secret>:sha256:<hex> string or aura://enroll?... URI generated by the node."</Caption2>
+                            </Field>
+
+                            <div class="orb-flex orb-justify-between orb-pt-4">
+                                <Button
+                                    appearance=ButtonAppearance::Secondary
+                                    icon=i::LuArrowLeft
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        step.set(1);
+                                    }
+                                >
+                                    "Back"
+                                </Button>
+                                <Button
+                                    appearance=ButtonAppearance::Primary
+                                    icon=i::LuShieldCheck
+                                    disabled=Signal::derive(move || verify_key_action.pending().get())
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        verify_key_action.dispatch((
+                                            grpc_endpoint.get(),
+                                            enrollment_token.get(),
+                                        ));
+                                    }
+                                >
+                                    {move || if verify_key_action.pending().get() {
+                                        "Verifying Key..."
+                                    } else {
+                                        "Verify Key & Continue"
+                                    }}
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </Show>
+
+            // Step 4: Topology
+            <Show when=move || step.get() == 3>
+                <Card>
+                    <CardHeader>
+                        <h2 class="orb-text-lg orb-font-bold">"Step 4: Server Topology & Identity"</h2>
+                    </CardHeader>
+                    <CardContent>
+                        <div class="orb-space-y-4">
+                            <div class="orb-grid orb-grid-cols-2 orb-gap-4">
+                                <Field
+                                    label="Short Code"
+                                    required=true
+                                >
+                                    <Input
+                                        bind=short_code
+                                        attr:placeholder="e.g. NA-E1"
+                                    />
+                                    <Caption2>"Compact identifier shown in badges and tables."</Caption2>
+                                </Field>
+
+                                <Field
+                                    label="Display Name"
+                                    required=true
+                                >
+                                    <Input
+                                        bind=display_name
+                                        attr:placeholder="e.g. US-East Survival #1"
+                                    />
+                                    <Caption2>"Friendly server name shown across Aura."</Caption2>
+                                </Field>
+
+                                <Field label="Cluster">
+                                    <Combobox
+                                        bind=ComboboxBind {
+                                            value: cluster_input_value.into(),
+                                            selected_options: selected_clusters.into(),
+                                            id: MaybeProp::default(),
+                                            name: MaybeProp::default(),
+                                        }
+                                        attr:placeholder="Select cluster..."
+                                    >
+                                        <For
+                                            each=move || cluster_options.get()
+                                            key=|c| c.short_name.clone()
+                                            let:c
+                                        >
+                                            <ComboboxOption
+                                                value=c.short_name.clone()
+                                                text=format!("{} ({})", c.name, c.short_name)
+                                            />
+                                        </For>
+                                    </Combobox>
+                                    <Caption2>"Select the cluster this server belongs to."</Caption2>
+                                </Field>
+
+                                <Field label="Scope">
+                                    <Input
+                                        bind=scope
+                                        attr:placeholder="game-node"
+                                    />
+                                    <Caption2>"X.509 certificate role embedded in custom OIDs."</Caption2>
+                                </Field>
+
+                                <Field label="Node Hostname">
+                                    <Input
+                                        bind=node_hostname
+                                        attr:placeholder="node-01.internal"
+                                    />
+                                    <Caption2>"SAN hostname included in the signed certificate."</Caption2>
+                                </Field>
+                            </div>
+
+                            <div class="orb-flex orb-justify-between orb-pt-4">
+                                <Button
+                                    appearance=ButtonAppearance::Secondary
+                                    icon=i::LuArrowLeft
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        step.set(2);
+                                    }
+                                >
+                                    "Back"
+                                </Button>
+                                <Button
+                                    appearance=ButtonAppearance::Primary
+                                    icon=i::LuCheck
+                                    disabled=Signal::derive(move || enroll_action.pending().get())
+                                    on:click=move |_| {
+                                        set_step_error.set(None);
+                                        let cluster_val = selected_clusters
+                                            .get()
+                                            .into_iter()
+                                            .next()
+                                            .unwrap_or_default();
+                                        enroll_action.dispatch(EnrollmentWizardPayload {
+                                            grpc_endpoint: grpc_endpoint.get(),
+                                            enrollment_token: enrollment_token.get(),
+                                            short_code: short_code.get(),
+                                            display_name: display_name.get(),
+                                            cluster_id: if cluster_val.trim().is_empty() {
+                                                "default".into()
+                                            } else {
+                                                cluster_val
+                                            },
+                                            node_hostname: node_hostname.get(),
+                                            scope: scope.get(),
+                                        });
+                                    }
+                                >
+                                    {move || if enroll_action.pending().get() {
+                                        "Enrolling Server..."
+                                    } else {
+                                        "Complete Enrollment"
+                                    }}
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </Show>
         </div>
     }
 }
@@ -705,21 +1506,42 @@ pub fn EditNodePage() -> impl IntoView {
         },
     );
 
-    let (draft, set_draft) = signal(Option::<UpdateNodePayload>::None);
+    let clusters_resource = Resource::new(|| (), |_| async move { list_clusters().await });
+
+    let cluster_options = Memo::new(move |_| {
+        clusters_resource
+            .get()
+            .and_then(|res| res.ok())
+            .unwrap_or_else(|| {
+                vec![ClusterOptionDto {
+                    id: 0,
+                    name: "Default Cluster".into(),
+                    short_name: "default".into(),
+                }]
+            })
+    });
+
+    let loaded = RwSignal::new(false);
+    let display_name = RwSignal::new(String::new());
+    let short_code = RwSignal::new(String::new());
+    let cluster_input_value = RwSignal::new("default".to_string());
+    let selected_clusters = RwSignal::new(vec!["default".to_string()]);
+    let node_hostname = RwSignal::new(String::new());
+    let grpc_endpoint = RwSignal::new(String::new());
+    let scope = RwSignal::new(String::new());
     let (save_error, set_save_error) = signal(Option::<String>::None);
 
     Effect::new(move |_| {
         if let Some(Ok(node)) = node_resource.get() {
-            if draft.get_untracked().is_none() {
-                set_draft.set(Some(UpdateNodePayload {
-                    node_id: node.node_id,
-                    display_name: node.display_name,
-                    short_code: node.short_code,
-                    cluster_id: node.cluster_id,
-                    node_hostname: node.node_hostname,
-                    grpc_endpoint: node.grpc_endpoint,
-                    scope: node.scope,
-                }));
+            if !loaded.get_untracked() {
+                display_name.set(node.display_name);
+                short_code.set(node.short_code);
+                cluster_input_value.set(node.cluster_id.clone());
+                selected_clusters.set(vec![node.cluster_id]);
+                node_hostname.set(node.node_hostname);
+                grpc_endpoint.set(node.grpc_endpoint);
+                scope.set(node.scope);
+                loaded.set(true);
             }
         }
     });
@@ -734,11 +1556,16 @@ pub fn EditNodePage() -> impl IntoView {
         if let Some(res) = update_action.value().get() {
             match res {
                 Ok(()) => {
-                    nav_after_save("/nodes", Default::default());
+                    nav_after_save("/config/nodes", Default::default());
                 }
                 Err(e) => set_save_error.set(Some(e.to_string())),
             }
         }
+    });
+
+    let nav_back = navigate.clone();
+    let on_cancel_click = Callback::new(move |_: leptos::ev::MouseEvent| {
+        navigate("/config/nodes", Default::default());
     });
 
     view! {
@@ -750,130 +1577,121 @@ pub fn EditNodePage() -> impl IntoView {
                         {move || format!("Node ID: {}", node_id.get())}
                     </p>
                 </div>
-                <a href="/config/nodes" class="orb-btn orb-btn-secondary">
-                    "← Back to Servers"
-                </a>
+                <Button
+                    appearance=ButtonAppearance::Secondary
+                    icon=i::LuArrowLeft
+                    on:click=move |_| nav_back("/config/nodes", Default::default())
+                >
+                    "Back to Servers"
+                </Button>
             </div>
 
-            {move || save_error.get().map(|err| view! {
-                <div class="orb-alert orb-alert-error">{err}</div>
-            })}
+            <Show when=move || save_error.get().is_some()>
+                <MessageBar intent=MessageBarIntent::Error>
+                    {move || save_error.get().unwrap_or_default()}
+                </MessageBar>
+            </Show>
 
             <Suspense fallback=move || view! { <div class="orb-p-4">"Loading server configuration..."</div> }>
                 {move || {
                     if let Some(Err(err)) = node_resource.get() {
                         return view! {
-                            <div class="orb-alert orb-alert-error">
+                            <MessageBar intent=MessageBarIntent::Error>
                                 {format!("Failed to load server: {err}")}
-                            </div>
+                            </MessageBar>
                         }.into_any();
                     }
 
-                    if draft.get().is_none() {
-                        return view! { <div class="orb-p-4">"Loading server configuration..."</div> }.into_any();
-                    }
-
                     view! {
-                        <div class="orb-card orb-p-6 orb-space-y-4">
-                            <div class="orb-grid orb-grid-cols-2 orb-gap-4">
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"Server Name"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input"
-                                        prop:value=move || draft.get().map(|d| d.display_name).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.display_name = val; });
-                                        }
-                                    />
-                                </label>
+                        <Show when=move || loaded.get()>
+                            <Card>
+                                <CardContent>
+                                    <div class="orb-space-y-4">
+                                        <div class="orb-grid orb-grid-cols-2 orb-gap-4">
+                                            <Field label="Server Name" required=true>
+                                                <Input bind=display_name />
+                                            </Field>
 
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"Short Code Name"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input orb-font-mono"
-                                        maxlength="12"
-                                        prop:value=move || draft.get().map(|d| d.short_code).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.short_code = val; });
-                                        }
-                                    />
-                                </label>
+                                            <Field label="Short Code Name" required=true>
+                                                <Input bind=short_code />
+                                            </Field>
 
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"Cluster"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input"
-                                        prop:value=move || draft.get().map(|d| d.cluster_id).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.cluster_id = val; });
-                                        }
-                                    />
-                                </label>
+                                            <Field label="Cluster">
+                                                <Combobox
+                                                    bind=ComboboxBind {
+                                                        value: cluster_input_value.into(),
+                                                        selected_options: selected_clusters.into(),
+                                                        id: MaybeProp::default(),
+                                                        name: MaybeProp::default(),
+                                                    }
+                                                    attr:placeholder="Select cluster..."
+                                                >
+                                                    <For
+                                                        each=move || cluster_options.get()
+                                                        key=|c| c.short_name.clone()
+                                                        let:c
+                                                    >
+                                                        <ComboboxOption
+                                                            value=c.short_name.clone()
+                                                            text=format!("{} ({})", c.name, c.short_name)
+                                                        />
+                                                    </For>
+                                                </Combobox>
+                                            </Field>
 
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"Scope"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input"
-                                        prop:value=move || draft.get().map(|d| d.scope).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.scope = val; });
-                                        }
-                                    />
-                                </label>
+                                            <Field label="Scope">
+                                                <Input bind=scope />
+                                            </Field>
 
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"Hostname"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input"
-                                        prop:value=move || draft.get().map(|d| d.node_hostname).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.node_hostname = val; });
-                                        }
-                                    />
-                                </label>
+                                            <Field label="Hostname">
+                                                <Input bind=node_hostname />
+                                            </Field>
 
-                                <label class="orb-form-control">
-                                    <span class="orb-label-text">"gRPC Endpoint"</span>
-                                    <input
-                                        type="text"
-                                        class="orb-input orb-font-mono"
-                                        prop:value=move || draft.get().map(|d| d.grpc_endpoint).unwrap_or_default()
-                                        on:input=move |ev| {
-                                            let val = event_target_value(&ev);
-                                            set_draft.update(|d| if let Some(d) = d { d.grpc_endpoint = val; });
-                                        }
-                                    />
-                                </label>
-                            </div>
+                                            <Field label="gRPC Endpoint">
+                                                <Input bind=grpc_endpoint />
+                                            </Field>
+                                        </div>
 
-                            <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-4">
-                                <a href="/config/nodes" class="orb-btn orb-btn-secondary">
-                                    "Cancel"
-                                </a>
-                                <button
-                                    type="button"
-                                    class="orb-btn orb-btn-primary"
-                                    disabled=move || update_action.pending().get()
-                                    on:click=move |_| {
-                                        if let Some(current) = draft.get() {
-                                            update_action.dispatch(current);
-                                        }
-                                    }
-                                >
-                                    {move || if update_action.pending().get() { "Saving..." } else { "Save Changes" }}
-                                </button>
-                            </div>
-                        </div>
+                                        <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-4">
+                                            <Button
+                                                appearance=ButtonAppearance::Secondary
+                                                icon=i::LuX
+                                                on:click=move |ev| on_cancel_click.run(ev)
+                                            >
+                                                "Cancel"
+                                            </Button>
+                                            <Button
+                                                appearance=ButtonAppearance::Primary
+                                                icon=i::LuSave
+                                                disabled=Signal::derive(move || update_action.pending().get())
+                                                on:click=move |_| {
+                                                    let cluster_val = selected_clusters
+                                                        .get()
+                                                        .into_iter()
+                                                        .next()
+                                                        .unwrap_or_default();
+                                                    update_action.dispatch(UpdateNodePayload {
+                                                        node_id: node_id.get(),
+                                                        display_name: display_name.get(),
+                                                        short_code: short_code.get(),
+                                                        cluster_id: if cluster_val.trim().is_empty() {
+                                                            "default".into()
+                                                        } else {
+                                                            cluster_val
+                                                        },
+                                                        node_hostname: node_hostname.get(),
+                                                        grpc_endpoint: grpc_endpoint.get(),
+                                                        scope: scope.get(),
+                                                    });
+                                                }
+                                            >
+                                                {move || if update_action.pending().get() { "Saving..." } else { "Save Changes" }}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </Show>
                     }.into_any()
                 }}
             </Suspense>

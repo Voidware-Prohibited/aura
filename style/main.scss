@@ -28,6 +28,14 @@ body, main {
 	--orb-color-palette-blue-border-strong: #9ebad9;
 }
 
+.orbital-divider {
+	margin-bottom: 16px;
+}
+
+p[class*=" Block"]  {
+	margin-bottom: 16px;
+}
+
 .position-absolute {
 	position: absolute !important;
 }

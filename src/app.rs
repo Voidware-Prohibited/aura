@@ -42,7 +42,7 @@ use crate::theme_prefs::{
 use crate::models::localization::{sync_db_translations_cache, TranslationRow, COMBINED_TRANSLATIONS};
 use crate::models::localization::FTL_TRANSLATIONS;
 use crate::pages::enrollment::EnrollmentPage;
-use crate::pages::nodes::{EditNodePage, NodesPage};
+use crate::pages::nodes::{EditNodePage, EnrollNodeWizardPage, NodesPage};
 use crate::pages::site_configuration_localization::SiteConfigurationLocalization;
 use crate::server::localization::get_localization_rows;
 
@@ -258,6 +258,7 @@ pub fn App() -> impl IntoView {
                                                     <Route path=StaticSegment("general") view=ProtectedSiteConfig/>
                                                     <Route path=StaticSegment("instance") view=ProtectedSiteConfig/>
                                                     <Route path=StaticSegment("nodes") view=NodesPage />
+                                                    <Route path=path!("/nodes/enroll") view=EnrollNodeWizardPage/>
                                                     <Route path=path!("/nodes/:id/edit") view=EditNodePage />
                                                     <ParentRoute path=StaticSegment("servers") view=leptos_router::nested_router::Outlet>
                                                         <Route path=StaticSegment("") view=SiteConfigurationServers/>
