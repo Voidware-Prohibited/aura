@@ -261,8 +261,9 @@ pub fn App() -> impl IntoView {
                                                     <Route path=path!("/nodes/enroll") view=EnrollNodeWizardPage/>
                                                     <Route path=path!("/nodes/:id/edit") view=EditNodePage />
                                                     <ParentRoute path=StaticSegment("servers") view=leptos_router::nested_router::Outlet>
-                                                        <Route path=StaticSegment("") view=SiteConfigurationServers/>
-                                                        <Route path=path!("enroll") view=EnrollmentPage />
+                                                        <Route path=StaticSegment("") view=NodesPage/>
+                                                        <Route path=path!("/:id/edit") view=EditNodePage />
+                                                        <Route path=path!("enroll") view=EnrollNodeWizardPage />
                                                         <ParentRoute path=StaticSegment("add") view=AddServerWizardShell>
                                                             <Route path=StaticSegment("") view=SiteConfigurationServersAddServerBegin/>
                                                             <Route path=StaticSegment("begin") view=SiteConfigurationServersAddServerBegin/>

@@ -32,6 +32,10 @@ body, main {
 	margin-bottom: 16px;
 }
 
+.orbital-progress-bar {
+	background-color: transparent;
+}
+
 p[class*=" Block"]  {
 	margin-bottom: 16px;
 }
@@ -42,6 +46,10 @@ p[class*=" Block"]  {
 
 .margin-16 {
 	margin: 16px;
+}
+
+.margin-top-8 {
+	margin-top: 8px;
 }
 
 .padding-16 {
@@ -398,10 +406,17 @@ p[class*=" Block"]  {
 	&:hover {
 		background-color: var(--orb-color-subtle-bg-hover);
 	}
-	.link-pseudobutton-icon {
-		width: 18px;
-		height: 18px;
-		display: block;
+}
+
+.link-pseudobutton-icon {
+	width: 18px;
+	height: 18px;
+	display: block;
+
+	&.right {
+		margin-left: 8px;
+	}
+	&.left {
 		margin-right: 8px;
 	}
 }

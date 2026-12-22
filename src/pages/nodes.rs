@@ -2,12 +2,12 @@
 use leptos::prelude::*;
 use leptos_router::hooks::{use_navigate, use_params_map};
 
-use orbital::components::{Badge, Button, Caption2, Card, CardContent, CardHeader, Checkbox, Combobox, ComboboxBind, ComboboxOption, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Divider, Field, Icon, Input, Material, MessageBar, MessageBarIntent, Step, Stepper, Text, TextTag};
+use orbital::components::{Badge, Button, Caption2, Caption2Strong, Card, CardContent, CardHeader, Checkbox, Combobox, ComboboxBind, ComboboxOption, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Divider, EmptyState, Field, Icon, Input, Material, Box, MessageBar, MessageBarIntent, Step, Stepper, Text, TextTag, Subtitle1, CardHeaderDescription, CardMedia, CardPreview, Skeleton, SkeletonItem};
 use orbital::primitives::{
     CellAlign, ColumnType, ColumnWidth, DataRecord, DataTable, DataTableColumnDef,
     DataTableEvents, DataTableRowModel, DataTableSource, DataValue,
 };
-use orbital_base_components::{BadgeAppearance, ButtonAppearance, ButtonSize};
+use orbital_base_components::{BadgeAppearance, BorderRadius, ButtonAppearance, ButtonSize, MaterialElevation, MaterialVariant, SkeletonItemSize, SpacingInset, StrokeWidth, ThemeColor};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -820,7 +820,7 @@ pub fn NodesPage() -> impl IntoView {
 
     let nav_edit = navigate.clone();
     let go_to_edit = Callback::new(move |node_id: String| {
-        nav_edit(&format!("/config/nodes/{node_id}/edit"), Default::default());
+        nav_edit(&format!("/config/servers/{node_id}/edit"), Default::default());
     });
 
     let columns = vec![
@@ -1004,7 +1004,7 @@ pub fn NodesPage() -> impl IntoView {
                 <div style="padding: 16px">
                     <div class="orb-flex orb-items-center orb-justify-between orb-gap-4">
                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                            {move || tr!("nav-site-configuration-translations")}
+                            {move || tr!("nav-servers")}
                         </h3>
                         <Divider />
 
@@ -1012,12 +1012,8 @@ pub fn NodesPage() -> impl IntoView {
 
                         <div style="display: flex; margin: 16px 0;">
                             <div style="display: inline-flex; flex-grow: 1; gap: 16px; justify-content: end;">
-                                <Button icon=icondata::BiImportRegular
-                                    appearance=ButtonAppearance::Secondary
-                                >
-                                    "Mass Enroll Servers"
-                                </Button>
-                                <a class="link-pseudobutton secondary" href="/config/nodes/enroll/"><Icon class="link-pseudobutton-icon" icon=icondata::AiPlusOutlined />"Enroll Server"</a>
+                                <a class="link-pseudobutton secondary" href="/config/nodes/enroll/fleet"><Icon class="link-pseudobutton-icon left" icon=icondata::BiImportRegular />{move || tr!("nav-site-configuration-enroll-fleet")}</a>
+                                <a class="link-pseudobutton secondary" href="/config/nodes/enroll/"><Icon class="link-pseudobutton-icon left" icon=icondata::AiPlusOutlined />{move || tr!("nav-site-configuration-enroll-server")}</a>
                             </div>
                         </div>
                     </div>
@@ -1041,6 +1037,20 @@ pub fn NodesPage() -> impl IntoView {
                             }.into_any()
                         }}
                     </Suspense>
+
+                    <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
+                        {move || tr!("title-cluster")}
+                    </h3>
+                    <Divider />
+
+                    <Text block=true>"Servers can be organized into Clusters"</Text>
+
+                    <div style="display: inline-flex; gap: 16px; padding: 16px">
+                        <a class="link-pseudobutton secondary" href="/config/servers/newcluster/">
+                            <Icon icon=icondata::AiPlusOutlined class="link-pseudobutton-icon"/>
+                            {move || tr!("title-add-cluster")}
+                        </a>
+                    </div>
                 </div>
             </Material>
         </div>
@@ -1066,6 +1076,49 @@ pub fn NodesPage() -> impl IntoView {
     }
 }
 
+#[component]
+pub fn EnrollConnectionInitialEmptyState() -> impl IntoView {
+    view! {
+        <Box
+            padding=SpacingInset::all_m()
+            foreground=ThemeColor::NeutralForeground1
+            border_color=ThemeColor::NeutralStroke1
+            radius=BorderRadius::Medium
+            border_style="dashed"
+            border_width=StrokeWidth::Thin
+            class="box-server-preview"
+        >
+            <EmptyState
+                message="No server connected"
+                description="Enter a server address and port above to check its gRPC endpoint."
+                icon=icondata::AiSearchOutlined
+            />
+        </Box>
+    }
+}
+
+#[component]
+pub fn EnrollConnectionValidationState() -> impl IntoView {
+    view! {
+        <Box
+            padding=SpacingInset::all_m()
+            foreground=ThemeColor::NeutralForeground1
+            border_color=ThemeColor::NeutralStroke1
+            radius=BorderRadius::Medium
+            border_style="dashed"
+            border_width=StrokeWidth::Thin
+            class="box-server-preview"
+        >
+            <Skeleton>
+                <SkeletonItem size=Signal::from(SkeletonItemSize::S120) />
+                <div style="width: 70%; margin-top: 12px;">
+                    <SkeletonItem size=Signal::from(SkeletonItemSize::S16) />
+                </div>
+            </Skeleton>
+        </Box>
+    }
+}
+
 /// Multi-step enrollment wizard reachable directly via `/config/nodes/enroll`.
 /// Starts at step 0 ("Before You Start") and manages subsequent steps internally via state.
 #[component]
@@ -1079,6 +1132,8 @@ pub fn EnrollNodeWizardPage() -> impl IntoView {
     let display_name = RwSignal::new(String::new());
     let cluster_input_value = RwSignal::new("Default Cluster (default)".to_string());
     let selected_clusters = RwSignal::new(vec!["default".to_string()]);
+    let location_input_value = RwSignal::new("Default Cluster (default)".to_string());
+    let selected_location = RwSignal::new(vec!["default".to_string()]);
     let node_hostname = RwSignal::new(String::new());
     let scope = RwSignal::new("game-node".to_string());
 
@@ -1088,6 +1143,21 @@ pub fn EnrollNodeWizardPage() -> impl IntoView {
 
     let cluster_options = Memo::new(move |_| {
         clusters_resource
+            .get()
+            .and_then(|res| res.ok())
+            .unwrap_or_else(|| {
+                vec![ClusterOptionDto {
+                    id: 0,
+                    name: "Default Cluster".into(),
+                    short_name: "default".into(),
+                }]
+            })
+    });
+
+    let locations_resource = Resource::new(|| (), |_| async move { list_clusters().await });
+
+    let locations_options = Memo::new(move |_| {
+        locations_resource
             .get()
             .and_then(|res| res.ok())
             .unwrap_or_else(|| {
@@ -1186,21 +1256,7 @@ pub fn EnrollNodeWizardPage() -> impl IntoView {
 
     view! {
         <div class="content-flex-container">
-            <div class="orb-flex orb-items-center orb-justify-between">
-                <div>
-                    <h1 class="orb-text-2xl orb-font-bold">"Enroll Game Server"</h1>
-                    <p class="orb-text-sm orb-opacity-75">
-                        "Complete the guided mTLS bootstrap and cluster topology assignment."
-                    </p>
-                </div>
-                <Button
-                    appearance=ButtonAppearance::Secondary
-                    icon=i::LuArrowLeft
-                    on:click=move |_| nav_cancel("/config/nodes", Default::default())
-                >
-                    "Back to Servers"
-                </Button>
-            </div>
+            <h1 class="orb-text-2xl orb-font-bold">"Enroll Game Server"</h1>
 
             <Stepper vertical=false steps=wizard_steps progress=step_signal />
 
@@ -1212,102 +1268,175 @@ pub fn EnrollNodeWizardPage() -> impl IntoView {
 
             // Step 1: What you need before you start
             <Show when=move || step.get() == 0>
-                <Card>
-                    <CardHeader>
-                        <h2 class="orb-text-lg orb-font-bold">"Step 1: What You Need Before You Start"</h2>
-                    </CardHeader>
-                    <CardContent>
-                        <div class="orb-space-y-4">
-                            <p class="orb-text-sm">
+                <div class="orb-space-y-4">
+                    <Material>
+                        <div style="padding: 16px" class="orb-space-y-4">
+                            <h2 class="orb-text-lg orb-font-bold">"Step 1: What You Need Before You Start"</h2>
+                            <Text block=true>
                                 "Before enrolling a new node into the Aura control plane, verify that you have the following ready:"
-                            </p>
-                            <ul class="orb-list-disc orb-pl-5 orb-space-y-2 orb-text-sm">
-                                <li>
-                                    <strong>"Reachable Bootstrap Endpoint: "</strong>
-                                    "The Anima node's bootstrap gRPC address and port (for example, "
-                                    <code class="orb-font-mono">"10.0.1.42:8443"</code>
-                                    ") reachable from the Aura server."
-                                </li>
-                                <li>
-                                    <strong>"Bootstrap Enrollment Key: "</strong>
-                                    "The one-time setup token and SHA-256 certificate fingerprint printed by the Anima node on startup ("
-                                    <code class="orb-font-mono">"token:<secret>:sha256:<hex>"</code>
-                                    ")."
-                                </li>
-                                <li>
-                                    <strong>"Cluster & Naming Plan: "</strong>
-                                    "A short server code (such as "
-                                    <code class="orb-font-mono">"USE1-01"</code>
-                                    "), human-readable display name, and target cluster assignment."
-                                </li>
-                            </ul>
+                            </Text>
 
-                            <div class="orb-flex orb-justify-end orb-gap-2 orb-pt-4">
-                                <Button
-                                    appearance=ButtonAppearance::Primary
-                                    icon=i::LuArrowRight
-                                    on:click=move |_| {
-                                        set_step_error.set(None);
-                                        step.set(1);
-                                    }
-                                >
-                                    "Start Enrollment"
-                                </Button>
+                            <div style="display: flex; flex-direction: row; gap: 32px; justify-content: center; margin: 16px 0;">
+                                <div data-testid="card-header-media" style="max-width: 360px;">
+                                    <Card elevation=MaterialElevation::Raised variant=MaterialVariant::Outlined>
+                                        <CardHeader>
+                                            <Subtitle1>"Reachable Bootstrap Endpoint:"</Subtitle1>
+                                            <CardHeaderDescription slot>
+                                                <span>"Photo by Picsum"</span>
+                                            </CardHeaderDescription>
+                                        </CardHeader>
+                                        <CardPreview>
+                                            <div style="display: flex; justify-content: center; align-items: center;">
+                                                <div style="margin: 0 32px;">
+                                                    <Icon icon=icondata::AiApiOutlined width="196px" height="196px"/>
+                                                </div>
+                                            </div>
+
+                                        </CardPreview>
+                                        <CardContent>
+                                            "The Anima node's bootstrap gRPC address and port (for example, "
+                                            <code class="orb-font-mono">"10.0.1.42:8443"</code>
+                                            ") reachable from the Aura server."
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                                <div data-testid="card-header-media" style="max-width: 360px;">
+                                    <Card elevation=MaterialElevation::Raised variant=MaterialVariant::Outlined>
+                                        <CardHeader>
+                                            <Subtitle1>"Bootstrap Enrollment Key:"</Subtitle1>
+                                            <CardHeaderDescription slot>
+                                                <span>"Photo by Picsum"</span>
+                                            </CardHeaderDescription>
+                                        </CardHeader>
+                                        <CardPreview>
+                                            <div style="display: flex; justify-content: center; align-items: center;">
+                                                <div style="margin: 0 32px;">
+                                                    <Icon icon=icondata::HiKeyOutlineLg width="196px" height="196px"/>
+                                                </div>
+                                            </div>
+
+                                        </CardPreview>
+                                        <CardContent>
+                                            "The one-time setup token and SHA-256 certificate fingerprint printed by the Anima node on startup ("
+                                            <code class="orb-font-mono">"token:<secret>:sha256:<hex>"</code>
+                                            ")."
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                                <div data-testid="card-header-media" style="max-width: 360px;">
+                                    <Card elevation=MaterialElevation::Raised variant=MaterialVariant::Outlined>
+                                        <CardHeader>
+                                            <Subtitle1>"Cluster & Naming Plan:"</Subtitle1>
+                                            <CardHeaderDescription slot>
+                                                <span>"Photo by Picsum"</span>
+                                            </CardHeaderDescription>
+                                        </CardHeader>
+                                        <CardPreview>
+                                            <div style="display: flex; justify-content: center; align-items: center;">
+                                                <div style="margin: 0 32px;">
+                                                    <Icon icon=icondata::AiClusterOutlined width="196px" height="196px"/>
+                                                </div>
+                                            </div>
+
+                                        </CardPreview>
+                                        <CardContent>
+                                            "A short server code (such as "
+                                            <code class="orb-font-mono">"USE1-01"</code>
+                                            "), human-readable display name, and target cluster assignment."
+                                        </CardContent>
+                                    </Card>
+                                </div>
                             </div>
+                            <Text block=true>
+                                "Before enrolling a new node into the Aura control plane, verify that you have the following ready:"
+                            </Text>
                         </div>
-                    </CardContent>
-                </Card>
+                    </Material>
+
+                    <div style="display:flex; gap: 16px; margin-top: 32px;">
+                        <div style="display: inline-flex; flex-grow: 1">
+                            <a href="/config/servers/" class="link-pseudobutton secondary">
+                                <Icon icon=icondata::LuArrowLeft class="link-pseudobutton-icon left"/>
+                                "Cancel"
+                            </a>
+                        </div>
+                        <div style="display: inline-flex;">
+                            <Button
+                                appearance=ButtonAppearance::Primary
+                                on:click=move |_| {
+                                    set_step_error.set(None);
+                                    step.set(1);
+                                }
+                            >
+                                "Start Enrollment"
+                                <Icon icon=icondata::LuArrowRight class="link-pseudobutton-icon right"/>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
             </Show>
 
             // Step 2: Connection
             <Show when=move || step.get() == 1>
-                <Card>
-                    <CardHeader>
-                        <h2 class="orb-text-lg orb-font-bold">"Step 2: Connection & Endpoint Verification"</h2>
-                    </CardHeader>
-                    <CardContent>
-                        <div class="orb-space-y-4">
-                            <Field
-                                label="Enrollment Endpoint (host:port)"
-                                required=true
-                            >
-                                <Input
-                                    bind=grpc_endpoint
-                                    attr:placeholder="e.g. 127.0.0.1:8443 or node-01.internal:8443"
-                                />
-                                <Caption2>"Aura will test TCP reachability to the node's bootstrap listener before proceeding."</Caption2>
+                <div class="orb-space-y-4">
+                    <Material>
+                        <div style="padding: 16px" class="orb-space-y-4">
+                            <h2 class="orb-text-lg orb-font-bold">"Step 2: Connection & Endpoint Verification"</h2>
+                            <Text block=true>"Aura will test TCP reachability to the node's bootstrap listener before proceeding."</Text>
+                            <Field label="Enrollment Endpoint (host:port)" required=true >
+                                <div style="display:flex; flex-direction: row">
+                                    <div style="display: flex; flex-grow: 1; flex-direction: column;">
+                                        <Input
+                                            bind=grpc_endpoint
+                                            attr:placeholder="e.g. 127.0.0.1:8443 or node-01.internal:8443"
+                                        />
+                                        <Caption2 class="margin-top-8">"Aura will test TCP reachability to the node's bootstrap listener before proceeding."</Caption2>
+                                    </div>
+                                    <div style="display: flex">
+                                        <div style="display: inline-flex; align-items: center; gap: 6px; height: 32px; flex-grow: 1; margin-left: 16px">
+                                            <Icon icon=icondata::AiCheckCircleOutlined class="validation valid"/>
+                                            <Caption2Strong class="validation valid">"Valid Address"</Caption2Strong>
+                                        </div>
+                                    </div>
+                                </div>
                             </Field>
-
-                            <div class="orb-flex orb-justify-between orb-pt-4">
-                                <Button
-                                    appearance=ButtonAppearance::Secondary
-                                    icon=i::LuArrowLeft
-                                    on:click=move |_| {
-                                        set_step_error.set(None);
-                                        step.set(0);
-                                    }
-                                >
-                                    "Back"
-                                </Button>
-                                <Button
-                                    appearance=ButtonAppearance::Primary
-                                    icon=i::LuWifi
-                                    disabled=Signal::derive(move || check_endpoint_action.pending().get())
-                                    on:click=move |_| {
-                                        set_step_error.set(None);
-                                        check_endpoint_action.dispatch(grpc_endpoint.get());
-                                    }
-                                >
-                                    {move || if check_endpoint_action.pending().get() {
-                                        "Checking Endpoint..."
-                                    } else {
-                                        "Verify Endpoint & Continue"
-                                    }}
-                                </Button>
+                            <div style="margin: 32px;">
+                                <EnrollConnectionInitialEmptyState />
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
+                    </Material>
+                    <div style="display:flex; gap: 16px; margin-top: 32px;">
+                        <div style="display: inline-flex; flex-grow: 1">
+                            <Button
+                                appearance=ButtonAppearance::Secondary
+                                on:click=move |_| {
+                                    set_step_error.set(None);
+                                    step.set(0);
+                                }
+                            >
+                                <Icon icon=icondata::LuArrowLeft class="link-pseudobutton-icon left"/>
+                                "Back"
+                            </Button>
+                        </div>
+                        <div style="display: inline-flex;">
+                            <Button
+                                appearance=ButtonAppearance::Primary
+                                disabled=Signal::derive(move || check_endpoint_action.pending().get())
+                                on:click=move |_| {
+                                    set_step_error.set(None);
+                                    check_endpoint_action.dispatch(grpc_endpoint.get());
+                                }
+                            >
+                                {move || if check_endpoint_action.pending().get() {
+                                    "Checking Endpoint..."
+                                } else {
+                                    "Verify Endpoint & Continue"
+                                }}
+                                <Icon icon=icondata::LuWifi class="link-pseudobutton-icon right"/>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
             </Show>
 
             // Step 3: Authentication
@@ -1417,6 +1546,30 @@ pub fn EnrollNodeWizardPage() -> impl IntoView {
                                         </For>
                                     </Combobox>
                                     <Caption2>"Select the cluster this server belongs to."</Caption2>
+                                </Field>
+
+                                <Field label="Physical Location">
+                                    <Combobox
+                                        bind=ComboboxBind {
+                                            value: location_input_value.into(),
+                                            selected_options: selected_location.into(),
+                                            id: MaybeProp::default(),
+                                            name: MaybeProp::default(),
+                                        }
+                                        attr:placeholder="Select closest physical location..."
+                                    >
+                                        <For
+                                            each=move || locations_options.get()
+                                            key=|c| c.short_name.clone()
+                                            let:c
+                                        >
+                                            <ComboboxOption
+                                                value=c.short_name.clone()
+                                                text=format!("{} ({})", c.name, c.short_name)
+                                            />
+                                        </For>
+                                    </Combobox>
+                                    <Caption2>"Select the city in the list closest to where the server is physically located."</Caption2>
                                 </Field>
 
                                 <Field label="Scope">

@@ -64,7 +64,7 @@ pub fn UserMenu() -> impl IntoView {
                                 >
                                     <div data-testid="presence-badge-avatar">
                                         <PresenceBadge status=PresenceStatus::Available>
-                                            <Avatar config=AvatarConfig::with_color("Joe Dirt", AvatarColor::Azure) />
+                                            <Avatar config=AvatarConfig::image("https://i.pravatar.cc/150?img=25", "Jane Doe") />
                                         </PresenceBadge>
                                     </div>
                                 </Button>

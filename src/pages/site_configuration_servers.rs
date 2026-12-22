@@ -900,7 +900,7 @@ pub fn SiteConfigurationServersNewCluster() -> impl IntoView {
                                 <div style="padding: 16px; gap: 16px">
                                     <div style="margin-bottom: 16px;">
                                         <h3 class="text-lg font-semibold border-b pb-2" style="margin-bottom: 0">
-                                            {move || tr!("title-config-secrets-api-tokens")}
+                                            {move || tr!("title-add-cluster")}
                                         </h3>
                                         <Divider />
                                     </div>
@@ -937,7 +937,7 @@ pub fn SiteConfigurationServersNewCluster() -> impl IntoView {
                                         <div>
                                             <div style="width: fit-content; margin-left: 16px">
                                                 <Image config=ImageConfig::framed(
-                                                    "https://i.pravatar.cc/150?img=1",
+                                                    "https://picsum.photos/id/56/200/200",
                                                     "Rounded thumbnail",
                                                     "200px",
                                                     "200px",
@@ -957,6 +957,23 @@ pub fn SiteConfigurationServersNewCluster() -> impl IntoView {
                                                 appearance=ComboboxAppearance {
                                                     clearable: true,
                                                     multiselect: Signal::from(true),
+                                                    size: Signal::from(ComboboxSize::Large),
+                                                    ..Default::default()
+                                                }
+                                            >
+                                                <ComboboxOption value="apple".to_string() text="Apple" />
+                                                <ComboboxOption value="banana".to_string() text="Banana" />
+                                            </Combobox>
+                                        </Field>
+                                    </div>
+
+                                    <div style="flex-grow: 1;">
+                                        <Field label="Physical Location">
+                                            <Caption2>"Closest City to this servers location"</Caption2>
+                                            <Combobox
+                                                bind=ComboboxBind::new(key_value, selected_key)
+                                                appearance=ComboboxAppearance {
+                                                    clearable: true,
                                                     size: Signal::from(ComboboxSize::Large),
                                                     ..Default::default()
                                                 }

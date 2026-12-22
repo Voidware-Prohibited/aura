@@ -29,6 +29,12 @@ nav-site-configuration-regions-edit-region = Edit Region
 nav-site-configuration-localization = Localization
 nav-site-configuration-translations = Translations
 
+nav-site-configuration-enroll-fleet = Enroll Fleet
+nav-site-configuration-enroll-node = Enroll Node
+nav-site-configuration-enroll-server = Enroll Server
+title-cluster = Cluster
+title-add-cluster = Add Cluster
+
 title-general = General
 title-advanced = Advanced
 

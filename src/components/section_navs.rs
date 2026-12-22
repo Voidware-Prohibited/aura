@@ -385,6 +385,11 @@ pub fn ServerSettingsNav() -> AnyView {
             items: vec![
                 NavLinkSpec {
                     label: "Game Servers",
+                    href: "/config/nodes/",
+                    icon: icondata::BiServerRegular,
+                },
+                NavLinkSpec {
+                    label: "Game Servers Old",
                     href: "/config/servers/",
                     icon: icondata::BiServerRegular,
                 },
